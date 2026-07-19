@@ -141,7 +141,7 @@ namespace KrakenUnlocker.ViewModels.Pages
             CurrentlySpoofing = true;
             SpoofingButtonText = "Stop Spoofing";
             SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name}";
-            await Task.Run(() => Spoofing());
+            _ = Task.Run(() => Spoofing());
 
         }
 

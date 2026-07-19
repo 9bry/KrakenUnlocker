@@ -71,8 +71,6 @@ public partial class App
             return;
         }
 
-        await Host.StartAsync();
-
         // ── Try restore previous session from stored token ────────────────────
         try { LicenseService.TryRestoreSession(); } catch { }
 
@@ -81,6 +79,8 @@ public partial class App
 
         // ── Integrity check ───────────────────────────────────────────────────
         await CheckIntegrityAsync();
+
+        await Host.StartAsync();
 
         ShutdownMode = ShutdownMode.OnLastWindowClose;
     }
