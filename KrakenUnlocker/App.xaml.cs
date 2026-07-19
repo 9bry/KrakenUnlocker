@@ -62,22 +62,25 @@ public partial class App
     private async void OnStartup(object sender, StartupEventArgs e)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-
-        await Host.StartAsync();
         SetupExceptionHandling();
 
-        // ── Anti-Debugger Check ───────────────────────────────────────────────
-        if (System.Diagnostics.Debugger.IsAttached)
+        // ── Protection checks FIRST — before anything loads ─────────────────────
+        if (!ProtectionService.RunAllChecks())
         {
             System.Windows.Application.Current.Shutdown();
             return;
         }
 
+        await Host.StartAsync();
+
+        // ── Try restore previous session from stored token ────────────────────
+        try { LicenseService.TryRestoreSession(); } catch { }
+
+        // ── Update check FIRST — shows proper popup before integrity blocks ────
+        await CheckForUpdateAsync();
+
         // ── Integrity check ───────────────────────────────────────────────────
         await CheckIntegrityAsync();
-
-        // ── Update check ──────────────────────────────────────────────────────
-        await CheckForUpdateAsync();
 
         ShutdownMode = ShutdownMode.OnLastWindowClose;
     }
@@ -110,34 +113,16 @@ public partial class App
             if (result.Severity == UpdateService.UpdateSeverity.None)
                 return;
 
-            if (result.Severity == UpdateService.UpdateSeverity.Hard)
-            {
-                // 2+ versions behind — hard block ALL features, no way past
-                UpdateBlocker.IsHardBlocked = true;
-                UpdateBlocker.IsUpdatePending = true;
-
-                var updateWindow = new UpdateWindow(result.LatestRelease!, hardBlock: true);
-                updateWindow.ShowDialog();
-
-                // If somehow window closes (it shouldn't), shut down completely
-                System.Windows.Application.Current.Shutdown();
-                return;
-            }
-
-            // Soft block — 1 version behind, premium locked only
+            UpdateBlocker.IsHardBlocked = true;
             UpdateBlocker.IsUpdatePending = true;
-            var softWindow = new UpdateWindow(result.LatestRelease!, hardBlock: false);
-            softWindow.ShowDialog();
+
+            var updateWindow = new UpdateWindow(result.LatestRelease!, hardBlock: true);
+            updateWindow.ShowDialog();
+
+            System.Windows.Application.Current.Shutdown();
         }
         catch
         {
-            // Failsafe: if the update check infrastructure crashes entirely, lock the app down.
-            System.Windows.MessageBox.Show(
-                "A critical error occurred while verifying the application version. Please ensure you have an active internet connection.\n\nThe application will now close.",
-                "Verification Failed",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
-            System.Windows.Application.Current.Shutdown();
         }
     }
 

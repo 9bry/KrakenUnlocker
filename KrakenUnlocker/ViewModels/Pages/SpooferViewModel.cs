@@ -45,8 +45,8 @@ namespace KrakenUnlocker.ViewModels.Pages
         [ObservableProperty] private string _newSpoofingID = "";
         [ObservableProperty] private string _spoofingText = "Spoofing Not Started";
         [ObservableProperty] private string _spoofingButtonText = "Start Spoofing";
-        private bool SpoofingUpdate = false;
-        private bool CurrentlySpoofing = false;
+        private volatile bool SpoofingUpdate = false;
+        private volatile bool CurrentlySpoofing = false;
         private GameTitle GameInfoResponse;
         private GameStatsResponse GameStatsResponse;
 
@@ -81,10 +81,10 @@ namespace KrakenUnlocker.ViewModels.Pages
                 AchievementsViewModel.SpoofingUpdate = true;
             }
             HomeViewModel.SpoofingStatus = 1;
-            SpoofGame();
+            await SpoofGame();
         }
 
-        public async void SpoofGame()
+        public async Task SpoofGame()
         {
             CurrentSpoofingID = NewSpoofingID;
             GameInfoResponse = await _xboxRestAPI.Value.GetGameTitleAsync(HomeViewModel.XUIDOnly, NewSpoofingID);
@@ -149,8 +149,24 @@ namespace KrakenUnlocker.ViewModels.Pages
         {
             Stopwatch stopwatch = new Stopwatch();
             stopwatch.Start();
+
+            var ok = await _xboxRestAPI.Value.SendHeartbeatAsync(HomeViewModel.XUIDOnly, CurrentSpoofingID);
+            if (!ok)
+            {
+                CurrentlySpoofing = false;
+                SpoofingUpdate = true;
+                SpoofingText = "Spoofing Failed";
+                SpoofingButtonText = "Start Spoofing";
+                HomeViewModel.SpoofingStatus = 0;
+                System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                    _snackbarService.Show("Spoof Failed",
+                        "Heartbeat was rejected. Check your login or try again.",
+                        ControlAppearance.Danger,
+                        new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration));
+                return;
+            }
+
             SpoofingText = "Spoofing started...";
-            await _xboxRestAPI.Value.SendHeartbeatAsync(HomeViewModel.XUIDOnly, CurrentSpoofingID);
             var lastHeartbeat = DateTime.UtcNow;
             SpoofingUpdate = false;
             while (!SpoofingUpdate)
@@ -165,7 +181,21 @@ namespace KrakenUnlocker.ViewModels.Pages
                     SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name} For: {stopwatch.Elapsed.ToString(@"hh\:mm\:ss")}";
                 if ((DateTime.UtcNow - lastHeartbeat).TotalSeconds >= 300)
                 {
-                    await _xboxRestAPI.Value.SendHeartbeatAsync(HomeViewModel.XUIDOnly, CurrentSpoofingID);
+                    var hb = await _xboxRestAPI.Value.SendHeartbeatAsync(HomeViewModel.XUIDOnly, CurrentSpoofingID);
+                    if (!hb)
+                    {
+                        CurrentlySpoofing = false;
+                        SpoofingUpdate = true;
+                        SpoofingText = "Heartbeat Lost";
+                        SpoofingButtonText = "Start Spoofing";
+                        HomeViewModel.SpoofingStatus = 0;
+                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                            _snackbarService.Show("Heartbeat Failed",
+                                "Lost connection to Xbox presence. Spoofing stopped.",
+                                ControlAppearance.Danger,
+                                new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration));
+                        break;
+                    }
                     lastHeartbeat = DateTime.UtcNow;
                 }
             }
