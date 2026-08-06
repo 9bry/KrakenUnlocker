@@ -84,8 +84,7 @@ namespace KrakenUnlocker.ViewModels.Pages
         {
             if (KrakenUnlocker.Services.UpdateBlocker.IsHardBlocked)
             {
-                _snackbarService.Show("Update Required", "You must update KrakenXboxUnlocker to use any features.",
-                    ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                KrakenUnlocker.Services.UpdateBlocker.ForceUpdateWindow();
                 return;
             }
             if (string.IsNullOrWhiteSpace(XuidOverride) || string.IsNullOrEmpty(XuidOverride))
@@ -102,23 +101,42 @@ namespace KrakenUnlocker.ViewModels.Pages
 
             Games.Clear();
             LoadingStart();
-            // JSON deserialization runs on the threadpool (see GetGamesListAsync),
-            // so the UI thread stays free while thousands of titles are parsed.
-            GamesResponse = await _xboxRestAPI.Value.GetGamesListAsync(XuidOverride) ?? new TitlesList();
 
-            // Build into a plain List first, then assign a single ObservableCollection.
-            // Constructing it from a pre-built list copies the backing storage in bulk
-            // (no per-item CollectionChanged events), and the assignment raises exactly
-            // one PropertyChanged -> the ListBox re-binds once. This is O(1) UI work
-            // instead of O(n) notifications from Add()-ing thousands of items one at a
-            // time, which is what made the initial load slow for large libraries.
-            var list = new List<Game>(GamesResponse.Titles.Count);
-            BuildGamesInto(list);
-            Games = new ObservableCollection<Game>(list);
+            try
+            {
+                // JSON deserialization runs on the threadpool (see GetGamesListAsync),
+                // so the UI thread stays free while thousands of titles are parsed.
+                GamesResponse = await _xboxRestAPI.Value.GetGamesListAsync(XuidOverride) ?? new TitlesList();
 
-            SearchLabel = $"Search {Games.Count} Games";
-            ApplyGamesFilter();
-            LoadingEnd();
+                // Build into a plain List first, then assign a single ObservableCollection.
+                // Constructing it from a pre-built list copies the backing storage in bulk
+                // (no per-item CollectionChanged events), and the assignment raises exactly
+                // one PropertyChanged -> the ListBox re-binds once. This is O(1) UI work
+                // instead of O(n) notifications from Add()-ing thousands of items one at a
+                // time, which is what made the initial load slow for large libraries.
+                var list = new List<Game>(GamesResponse.Titles.Count);
+                BuildGamesInto(list);
+                Games = new ObservableCollection<Game>(list);
+
+                SearchLabel = $"Search {Games.Count} Games";
+                ApplyGamesFilter();
+            }
+            catch (Exception ex)
+            {
+                KrakenUnlocker.Services.KrakenToast.Show(
+                    "Failed to load games",
+                    ex.Message + " Tap Retry to try again.",
+                    KrakenUnlocker.Services.ToastType.Error,
+                    6000,
+                    "Retry",
+                    () => _ = GetGamesList());
+            }
+            finally
+            {
+                // Always stop the loader, even if the request threw, so the UI never
+                // gets stuck on the spinner after a failed fetch.
+                LoadingEnd();
+            }
         }
 
         private void BuildGamesInto(List<Game> list)

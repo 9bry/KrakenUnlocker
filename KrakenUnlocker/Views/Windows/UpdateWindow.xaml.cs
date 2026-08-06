@@ -15,24 +15,23 @@ namespace KrakenUnlocker.Views.Windows
             _hardBlock = hardBlock;
 
             CurrentVersionText.Text = $"v{UpdateService.CurrentVersion}";
-            NewVersionText.Text      = release.TagName ?? "Unknown";
+            NewVersionText.Text = release?.TagName ?? "Unknown";
 
-            ChangelogText.Text = string.IsNullOrWhiteSpace(release.Body)
+            ChangelogText.Text = string.IsNullOrWhiteSpace(release?.Body)
                 ? "No changelog provided."
                 : release.Body.Trim();
 
-            _downloadUrl = release.Assets?.FirstOrDefault(a => a.BrowserDownloadUrl?.EndsWith(".zip") == true)?.BrowserDownloadUrl
-                           ?? release.Assets?.FirstOrDefault(a => a.BrowserDownloadUrl?.EndsWith(".exe") == true)?.BrowserDownloadUrl
-                           ?? release.HtmlUrl
+            _downloadUrl = release?.Assets?.FirstOrDefault(a => a.BrowserDownloadUrl?.EndsWith(".zip") == true)?.BrowserDownloadUrl
+                           ?? release?.Assets?.FirstOrDefault(a => a.BrowserDownloadUrl?.EndsWith(".exe") == true)?.BrowserDownloadUrl
+                           ?? release?.HtmlUrl
                            ?? $"https://github.com/9bry/KrakenUnlocker/releases/latest";
 
-            // Hard block logic handles OnClosing
             if (hardBlock)
             {
                 Loaded += (_, _) =>
                 {
                     if (FindName("WarningText") is System.Windows.Controls.TextBlock tb)
-                        tb.Text = "The app is locked until you update.";
+                        tb.Text = "This app is LOCKED. You cannot use any features until you update.";
                 };
             }
         }
@@ -47,11 +46,15 @@ namespace KrakenUnlocker.Views.Windows
             Process.Start(new ProcessStartInfo(_downloadUrl) { UseShellExecute = true });
         }
 
+        private void CloseButton_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            Close();
+        }
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // Prevent closing the window — user MUST download
-            e.Cancel = true;
+            // The X keeps enforcement live: UpdateBlocker.IsHardBlocked stays true, so
+            // features remain locked; only the nag window goes away.
             base.OnClosing(e);
         }
     }

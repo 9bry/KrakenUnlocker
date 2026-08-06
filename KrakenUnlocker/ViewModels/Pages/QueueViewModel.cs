@@ -155,18 +155,34 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
 
             var db = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "XAU", "TitleSearch", "xbox_games.db");
-            if (!File.Exists(db))
-            {
-                _snackbar.Show("Queue", "Game database isn't ready yet — give it a moment to download.",
-                    ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackDur);
-                return;
-            }
+                "KrakenXboxUnlocker", "TitleSearch", "xbox_games.db");
 
             IsBusy = true;
             try
             {
-                var list = await Task.Run(() => QueryGames(db, q));
+                var list = new List<GameItem>();
+                if (File.Exists(db))
+                    list = await Task.Run(() => QueryGames(db, q));
+
+                // Fall back to the live Microsoft Store catalog when the local database
+                // has no match — brand-new titles aren't in xbox_games.db yet.
+                if (list.Count == 0)
+                {
+                    try
+                    {
+                        var liveResults = await Task.Run(() => new StoreCatalogApi().SearchByTitleAsync(q));
+                        foreach (var live in liveResults)
+                        {
+                            if (list.All(r => !string.Equals(r.TitleId, live.TitleId, StringComparison.OrdinalIgnoreCase)))
+                                list.Add(live);
+                        }
+                    }
+                    catch
+                    {
+                        // Live lookup is best-effort; keep whatever we already have.
+                    }
+                }
+
                 SearchResults = new ObservableCollection<GameItem>(list);
                 if (list.Count == 0)
                     _snackbar.Show("Queue", $"No games matched \"{q}\".", ControlAppearance.Caution,
@@ -525,7 +541,7 @@ namespace KrakenUnlocker.ViewModels.Pages
         #region Persistência
 
         private static string QueueDir => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Queue");
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Queue");
         private static string QueueFile => Path.Combine(QueueDir, "queue.json");
         private static string LastGamertagFile => Path.Combine(QueueDir, "last_gamertag.txt");
 

@@ -25,8 +25,7 @@ public static class EndpointRoutes
 <head>
     <meta charset=""UTF-8"">
     <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
-    <title>XAU API Endpoints</title>
-    <link rel=""icon"" type=""image/x-icon"" href=""https://raw.githubusercontent.com/9bry/KrakenUnlocker/refs/heads/Main/XAU/cirno.ico"">
+    <title>KrakenXboxUnlocker API Endpoints</title>
     <link href=""https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css"" rel=""stylesheet"">
     <script>
         function openEndpoint(baseUrl, inputId) {
@@ -59,7 +58,7 @@ public static class EndpointRoutes
 </head>
 <body class=""bg-gray-100 min-h-screen p-8"">
     <div class=""container mx-auto"">
-        <h1 class=""text-4xl font-bold text-center mb-2 text-gray-800"">XAU API Endpoints</h1>
+        <h1 class=""text-4xl font-bold text-center mb-2 text-gray-800"">KrakenXboxUnlocker API Endpoints</h1>
         <p class=""text-center text-red-600 font-medium text-sm mb-6"">
             Warning: These endpoints are still in beta and have not been extensively tested. Use at your own risk!
         </p>

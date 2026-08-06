@@ -1,4 +1,4 @@
-public class XAUSettings
+public class KrakenSettings
 {
     public string? SettingsVersion { get; set; }
     public string? ToolVersion { get; set; }

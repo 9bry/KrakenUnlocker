@@ -1,11 +1,14 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Threading.Tasks;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Wpf.Ui.Common;
@@ -17,13 +20,18 @@ namespace KrakenUnlocker.ViewModels.Pages
     public partial class ImageItem : ObservableObject
     {
         [ObservableProperty]
-        private string _imageUrl;
+        private ImageSource _imageSource;
+
+        [ObservableProperty]
+        private string? _toolTip;
     }
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.0";
+        public static string ToolVersion = "1.10";
         public static string EventsVersion = "1.0";
+
+        private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
         [ObservableProperty] private string? _gamerPic = "pack://application:,,,/Assets/cirno.png";
         [ObservableProperty] private string? _gamerTag = "Unknown";
@@ -79,8 +87,8 @@ namespace KrakenUnlocker.ViewModels.Pages
         // Fires whenever a login succeeds so other ViewModels can react
         public static event Action? LoginCompleted;
         private bool _isInitialized = false;
-        string SettingsFilePath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU"), "settings.json");
-        string EventsMetaFilePath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU"), "Events", "meta.json");
+        string SettingsFilePath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"), "settings.json");
+        string EventsMetaFilePath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"), "Events", "meta.json");
 
         // Contas WAM (carregadas na inicialização, escolhidas via popup)
         private List<global::Windows.Security.Credentials.WebAccount> _wamAccounts = new();
@@ -126,43 +134,16 @@ namespace KrakenUnlocker.ViewModels.Pages
                 var toolNorm = ToolVersion.TrimStart('v').Trim();
                 if (string.Equals(relNorm, toolNorm, StringComparison.OrdinalIgnoreCase))
                     return;
-
-                var changelog = new System.Windows.Controls.ScrollViewer
+                if (Version.TryParse(relNorm, out var relVer) && Version.TryParse(toolNorm, out var toolVer))
                 {
-                    MaxHeight = 320,
-                    VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
-                    Margin = new Thickness(0, 8, 0, 0),
-                    Content = new System.Windows.Controls.TextBlock
-                    {
-                        Text = string.IsNullOrWhiteSpace(release.Body)
-                            ? "No changelog provided for this release."
-                            : release.Body,
-                        TextWrapping = TextWrapping.Wrap
-                    }
-                };
-
-                var result = await _contentDialogService.ShowSimpleDialogAsync(
-                    new SimpleContentDialogCreateOptions()
-                    {
-                        Title = string.IsNullOrWhiteSpace(release.Name)
-                            ? $"Version {release.TagName} available to download"
-                            : release.Name,
-                        Content = changelog,
-                        PrimaryButtonText = "Update",
-                        CloseButtonText = "Cancel"
-                    }
-                );
-                if (result == ContentDialogResult.Primary)
-                {
-                    var url = release.Assets?.FirstOrDefault()?.BrowserDownloadUrl;
-                    if (string.IsNullOrEmpty(url))
-                    {
-                        _snackbarService.Show("Update", "No downloadable build was found for this release.",
-                            ControlAppearance.Caution, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                    if (relVer.Major == toolVer.Major && relVer.Minor == toolVer.Minor)
                         return;
-                    }
-                    await DownloadAndApplyUpdateAsync(url);
                 }
+
+                KrakenUnlocker.Services.UpdateBlocker.SetHardBlocked(release);
+                var updateWindow = new KrakenUnlocker.Views.Windows.UpdateWindow(release, hardBlock: true);
+                updateWindow.ShowDialog();
+                System.Windows.Application.Current.Shutdown();
             }
             catch (Exception ex)
             {
@@ -170,16 +151,6 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
         }
 
-        private async Task DownloadAndApplyUpdateAsync(string? sourceUrl)
-        {
-            if (string.IsNullOrEmpty(sourceUrl))
-                return;
-            _snackbarService.Show("Downloading update...", "Please wait", ControlAppearance.Info,
-                new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
-            string destFile = @"XAU-new.exe";
-            var fileDownloader = new FileDownloader();
-            await fileDownloader.DownloadFileAsync(new Uri(sourceUrl).ToString(), destFile, UpdateTool);
-        }
         private async void CheckForEventUpdates()
         {
             if (EventsVersion == "EmptyDevEventsVersion")
@@ -212,35 +183,14 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
         }
 
-        private void UpdateTool(object sender, AsyncCompletedEventArgs e)
-        {
-            var path = Environment.ProcessPath.ToString();
-            string[] splitpath = path.Split("\\");
-            using (StreamWriter writer = new StreamWriter("XAU-Updater.bat"))
-            {
-                writer.WriteLine("@echo off");
-                writer.WriteLine("timeout 1 > nul");
-                writer.WriteLine("del \"" + Environment.ProcessPath + "\" ");
-                writer.WriteLine("del \"" + splitpath[splitpath.Count() - 1] + "\" ");
-                writer.WriteLine("ren XAU-new.exe \"" + splitpath[splitpath.Count() - 1] + "\" ");
-                writer.WriteLine("start \"\" " + "\"" + splitpath[splitpath.Count() - 1] + "\"");
-                writer.WriteLine("goto 2 > nul & del \"%~f0\"");
-            }
-            Process proc = new Process();
-            proc.StartInfo.FileName = "XAU-Updater.bat";
-            proc.StartInfo.WorkingDirectory = Environment.CurrentDirectory;
-            proc.Start();
-            Environment.Exit(0);
-        }
-
         private async void UpdateEvents()
         {
-            string XAUPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU");
+            string KrakenXboxUnlockerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker");
             string backupFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "XAU", "Events", "Backup");
+                "KrakenXboxUnlocker", "Events", "Backup");
             Directory.CreateDirectory(backupFolderPath);
             string eventsFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "XAU", "Events");
+                "KrakenXboxUnlocker", "Events");
             string[] eventFiles = Directory.GetFiles(eventsFolderPath);
             string[] backupFiles = Directory.GetFiles(backupFolderPath);
 
@@ -255,8 +205,8 @@ namespace KrakenUnlocker.ViewModels.Pages
                 File.Move(eventFile, destinationPath, true);
             }
 
-            string zipFilePath = Path.Combine(XAUPath, "Events.zip");
-            string extractPath = XAUPath;
+            string zipFilePath = Path.Combine(KrakenXboxUnlockerPath, "Events.zip");
+            string extractPath = KrakenXboxUnlockerPath;
 
             using (var client = new FileDownloader())
             {
@@ -284,7 +234,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                     return;
                 }
 
-                string titleSearchPath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU"), "TitleSearch");
+                string titleSearchPath = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"), "TitleSearch");
                 string shaFilePath = Path.Combine(titleSearchPath, "xbox_games_sha.txt");
                 string dbFilePath = Path.Combine(titleSearchPath, "xbox_games.db");
 
@@ -330,7 +280,7 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
             catch (Exception ex)
             {
-                _snackbarService.Show("Error", $"Database update check failed: {ex.Message}", ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                EventsLog($"Database update check failed (non-critical): {ex.Message}");
             }
         }
 
@@ -343,17 +293,17 @@ namespace KrakenUnlocker.ViewModels.Pages
             if (!File.Exists(SettingsFilePath))
             {
                 if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                        "XAU")))
+                        "KrakenXboxUnlocker")))
                 {
-                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU"));
+                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"));
                 }
 
                 if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                        "XAU\\Events")))
+                        "KrakenXboxUnlocker\\Events")))
                 {
-                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU\\Events"));
+                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker\\Events"));
                 }
-                var defaultSettings = new XAUSettings
+                var defaultSettings = new KrakenSettings
                 {
                     SettingsVersion = "2",
                     ToolVersion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(),
@@ -517,18 +467,109 @@ namespace KrakenUnlocker.ViewModels.Pages
             _currentWamAccount = null;
             foreach (var acct in _wamAccounts)
             {
-                try
+                // O WAM silencioso é instável: tenta 3x antes de pular a conta.
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    if (!await KrakenUnlocker.Services.WamAuthService.LoginAsync(acct)) continue;
-                    if (KrakenUnlocker.Services.WamAuthService.Xuid == xuid)
+                    try
                     {
-                        _currentWamAccount = acct;
-                        return KrakenUnlocker.Services.WamAuthService.GetEventsToken();
+                        if (!await KrakenUnlocker.Services.WamAuthService.LoginAsync(acct))
+                        {
+                            await Task.Delay(1000);
+                            continue;
+                        }
+                        if (KrakenUnlocker.Services.WamAuthService.Xuid == xuid)
+                        {
+                            _currentWamAccount = acct;
+                            return KrakenUnlocker.Services.WamAuthService.GetEventsToken();
+                        }
                     }
+                    catch (Exception ex) { EventsLog($"wam events probe failed: {ex.Message}"); }
+                    await Task.Delay(1000);
                 }
-                catch (Exception ex) { EventsLog($"wam events probe failed: {ex.Message}"); }
             }
             return null;
+        }
+
+        // Re-sonda o WAM na hora do unlock: o login silencioso falha de forma intermitente
+        // no login inicial, então recarregar as contas e tentar de novo agora costuma achar
+        // o events token device-bound que credita (o mint GDK não credita). Retorna o token
+        // fresco ou null se nenhuma conta Windows bate com o xuid.
+        // O login silencioso do WAM leva ~10-15s. Cacheia o último token bom por alguns
+        // minutos e reusa em todos os unlocks do período — o custo de login some do
+        // caminho do unlock (manual e automático). force=true renova mesmo dentro da
+        // janela (usado quando o OneCollector rejeitou o token cacheado com 401/403).
+        private static readonly TimeSpan EventsTokenCacheWindow = TimeSpan.FromMinutes(3);
+        private static readonly SemaphoreSlim _eventsTokenLock = new SemaphoreSlim(1, 1);
+        private static string? _cachedEventsToken;
+        private static string? _cachedEventsTokenXuid;
+        private static DateTime _eventsTokenCachedAtUtc;
+
+        public static async Task<string?> GetFreshEventsTokenAsync(string xuid, CancellationToken token = default, bool force = false)
+        {
+            if (!force
+                && _cachedEventsToken != null
+                && _cachedEventsTokenXuid == xuid
+                && DateTime.UtcNow - _eventsTokenCachedAtUtc < EventsTokenCacheWindow)
+                return _cachedEventsToken;
+
+            await _eventsTokenLock.WaitAsync(token);
+            try
+            {
+                // Dupla checagem: outra chamada pode ter preenchido o cache enquanto
+                // esperávamos o lock (evita logins WAM paralelos duplicados).
+                if (!force
+                    && _cachedEventsToken != null
+                    && _cachedEventsTokenXuid == xuid
+                    && DateTime.UtcNow - _eventsTokenCachedAtUtc < EventsTokenCacheWindow)
+                    return _cachedEventsToken;
+
+                try
+                {
+                    // O login silencioso do WAM pode pendurar quando a sessão do app Xbox está
+                    // quebrada; um teto de tempo garante que o auto-unlocker nunca trave aqui.
+                    var accounts = await KrakenUnlocker.Services.WamAuthService.GetAccountsAsync()
+                        .WaitAsync(TimeSpan.FromSeconds(30), token);
+                    foreach (var (_, acct) in accounts)
+                    {
+                        for (int attempt = 0; attempt < 3; attempt++)
+                        {
+                            if (token.IsCancellationRequested)
+                                return null;
+                            try
+                            {
+                                var loggedIn = await KrakenUnlocker.Services.WamAuthService.LoginAsync(acct)
+                                    .WaitAsync(TimeSpan.FromSeconds(25), token);
+                                if (!loggedIn)
+                                {
+                                    await Task.Delay(1000, token);
+                                    continue;
+                                }
+                                if (KrakenUnlocker.Services.WamAuthService.Xuid == xuid)
+                                {
+                                    var tok = KrakenUnlocker.Services.WamAuthService.GetEventsToken();
+                                    if (tok != null)
+                                    {
+                                        _cachedEventsToken = tok;
+                                        _cachedEventsTokenXuid = xuid;
+                                        _eventsTokenCachedAtUtc = DateTime.UtcNow;
+                                        return tok;
+                                    }
+                                }
+                            }
+                            catch (OperationCanceledException) { return null; }
+                            catch (Exception ex) { EventsLog($"wam events refresh failed: {ex.Message}"); }
+                            await Task.Delay(1000, token);
+                        }
+                    }
+                }
+                catch (OperationCanceledException) { return null; }
+                catch (Exception ex) { EventsLog($"wam accounts reload failed: {ex.Message}"); }
+                return null;
+            }
+            finally
+            {
+                _eventsTokenLock.Release();
+            }
         }
 
         // Diálogo de seleção de conta. Retorna o índice escolhido, ou -1 se cancelado.
@@ -571,7 +612,7 @@ namespace KrakenUnlocker.ViewModels.Pages
         #endregion
 
         private static readonly string EventsLogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "events_debug.log");
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "events_debug.log");
 
         public static void EventsLog(string msg)
         {
@@ -679,10 +720,29 @@ namespace KrakenUnlocker.ViewModels.Pages
 
                         Watermarks.Clear();
 
+                        if (int.TryParse(person.GamerScore, out int gamerScore) && gamerScore > 0)
+                        {
+                            int gsThreshold = GetGamerscoreThreshold(gamerScore);
+                            BitmapImage? gsImage = TryLoadBadgeAsset(gsThreshold);
+                            string gsTier = GetGamerscoreTierName(gsThreshold);
+                            string gsMilestone = GetGamerscoreMilestoneLabel(gsThreshold);
+                            if (gsImage == null)
+                            {
+                                gsImage = RenderGamerscoreBadge(gamerScore, out gsTier, out gsMilestone);
+                            }
+                            Watermarks.Add(new ImageItem
+                            {
+                                ImageSource = gsImage,
+                                ToolTip = $"Gamerscore badge — {gsTier} ({gsMilestone} GS)"
+                            });
+                        }
+
+                        var badgeUrls = new List<string>();
+
                         if (int.TryParse(person.Detail.Tenure, out int tenureInt))
                         {
                             string tenureBadge = tenureInt.ToString("D2");
-                            Watermarks.Add(new ImageItem { ImageUrl = $@"{BasicXboxAPIUris.WatermarksUrl}tenure/{tenureBadge}.png" });
+                            badgeUrls.Add($@"{BasicXboxAPIUris.WatermarksUrl}tenure/{tenureBadge}.png");
                         }
                         else
                         {
@@ -693,8 +753,21 @@ namespace KrakenUnlocker.ViewModels.Pages
                         {
                             foreach (var watermark in person.Detail.Watermarks)
                             {
-                                Watermarks.Add(new ImageItem { ImageUrl = $@"{BasicXboxAPIUris.WatermarksUrl}launch/{watermark.ToLower()}.png" });
+                                badgeUrls.Add($@"{BasicXboxAPIUris.WatermarksUrl}launch/{watermark.ToLower()}.png");
                             }
+                        }
+
+                        var badgeItems = new List<ImageItem>();
+                        foreach (var url in badgeUrls)
+                        {
+                            var item = new ImageItem();
+                            badgeItems.Add(item);
+                            Watermarks.Add(item);
+                        }
+
+                        for (int i = 0; i < badgeUrls.Count; i++)
+                        {
+                            _ = LoadBadgeAsync(badgeItems[i], badgeUrls[i]);
                         }
                     }
                 }
@@ -710,6 +783,167 @@ namespace KrakenUnlocker.ViewModels.Pages
             catch (Exception ex)
             {
                 _snackbarService.Show("Error", "Failed to grab profile information. " + ex.Message, ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+            }
+        }
+
+        private async Task LoadBadgeAsync(ImageItem item, string url)
+        {
+            try
+            {
+                byte[] bytes = await _badgeClient.GetByteArrayAsync(url);
+                if (IsImageEmpty(bytes))
+                {
+                    EventsLog($"badge skipped (empty image): {url}");
+                    Watermarks.Remove(item);
+                }
+                else
+                {
+                    var source = BitmapImageFromBytes(bytes);
+                    EventsLog($"badge set: {url} ({source.PixelWidth}x{source.PixelHeight})");
+                    item.ImageSource = source;
+                }
+            }
+            catch (Exception ex)
+            {
+                EventsLog($"badge load failed: {url} : {ex.Message}");
+                Watermarks.Remove(item);
+            }
+        }
+
+        private static bool IsImageEmpty(byte[] bytes)
+        {
+            var decoder = new PngBitmapDecoder(new MemoryStream(bytes), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var converted = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+            int stride = converted.PixelWidth * 4;
+            var pixels = new byte[stride * converted.PixelHeight];
+            converted.CopyPixels(pixels, stride, 0);
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                if (pixels[i] > 20)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static BitmapImage BitmapImageFromBytes(byte[] bytes)
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.StreamSource = new MemoryStream(bytes);
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+
+        private static BitmapImage RenderGamerscoreBadge(int score, out string tierName, out string milestoneLabel)
+        {
+            int[] thresholds = { 1000, 3000, 5000, 10000, 20000, 35000, 50000, 75000, 100000, 200000, 500000, 1000000, 3000000, 5000000, 10000000 };
+            string[] labels = { "1K", "3K", "5K", "10K", "20K", "35K", "50K", "75K", "100K", "200K", "500K", "1M", "3M", "5M", "10M" };
+
+            int tierIndex = 0;
+            for (int i = 0; i < thresholds.Length; i++)
+            {
+                if (score >= thresholds[i]) tierIndex = i;
+            }
+            milestoneLabel = labels[tierIndex];
+
+            System.Windows.Media.Color accent;
+            if (score >= 1000000) { tierName = "Platinum"; accent = System.Windows.Media.Color.FromRgb(0xE8, 0xE6, 0xE2); }
+            else if (score >= 500000) { tierName = "Gold"; accent = System.Windows.Media.Color.FromRgb(0xFF, 0xD7, 0x00); }
+            else if (score >= 100000) { tierName = "Silver"; accent = System.Windows.Media.Color.FromRgb(0xC8, 0xC8, 0xC8); }
+            else { tierName = "Bronze"; accent = System.Windows.Media.Color.FromRgb(0xCD, 0x7F, 0x32); }
+
+            const int size = 200;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                double dpi = VisualTreeHelper.GetDpi(visual).PixelsPerDip;
+                double center = size / 2.0;
+
+                dc.DrawEllipse(new SolidColorBrush(System.Windows.Media.Color.FromArgb(70, 0x1E, 0xC0, 0x1E)), null, new System.Windows.Point(center, center), size * 0.48, size * 0.48);
+
+                dc.DrawEllipse(null, new System.Windows.Media.Pen(new SolidColorBrush(accent), 6), new System.Windows.Point(center, center), size * 0.46, size * 0.46);
+
+                var body = new RadialGradientBrush();
+                body.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromRgb(0x2E, 0xA0, 0x2E), 0.0));
+                body.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromRgb(0x14, 0x6B, 0x14), 0.6));
+                body.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromRgb(0x0D, 0x52, 0x0D), 1.0));
+                dc.DrawEllipse(body, null, new System.Windows.Point(center, center), size * 0.43, size * 0.43);
+
+                var gLogo = new BitmapImage(new Uri("pack://application:,,,/Assets/G.png", UriKind.Absolute));
+                double logoSize = size * 0.44;
+                dc.DrawImage(gLogo, new System.Windows.Rect(center - logoSize / 2, size * 0.08, logoSize, logoSize));
+
+                var scoreText = new FormattedText(score.ToString("N0", CultureInfo.InvariantCulture),
+                    CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
+                    new Typeface(new System.Windows.Media.FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal),
+                    size * 0.135, System.Windows.Media.Brushes.White, dpi);
+                dc.DrawText(scoreText, new System.Windows.Point((size - scoreText.Width) / 2, size * 0.60));
+
+                var mileText = new FormattedText(milestoneLabel + " GS",
+                    CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight,
+                    new Typeface(new System.Windows.Media.FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+                    size * 0.095, new SolidColorBrush(accent), dpi);
+                dc.DrawText(mileText, new System.Windows.Point((size - mileText.Width) / 2, size * 0.76));
+            }
+
+            var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(visual);
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+            using (var ms = new MemoryStream())
+            {
+                encoder.Save(ms);
+                return BitmapImageFromBytes(ms.ToArray());
+            }
+        }
+
+        private static int GetGamerscoreThreshold(int score)
+        {
+            int[] thresholds = { 1000, 3000, 5000, 10000, 20000, 35000, 50000, 75000, 100000, 200000, 500000, 1000000, 3000000, 5000000, 10000000 };
+            int tier = 1000;
+            foreach (int t in thresholds)
+            {
+                if (score >= t) tier = t;
+            }
+            return tier;
+        }
+
+        private static string GetGamerscoreTierName(int threshold)
+        {
+            if (threshold >= 1000000) return "Platinum";
+            if (threshold >= 500000) return "Gold";
+            if (threshold >= 100000) return "Silver";
+            return "Bronze";
+        }
+
+        private static string GetGamerscoreMilestoneLabel(int threshold)
+        {
+            int[] thresholds = { 1000, 3000, 5000, 10000, 20000, 35000, 50000, 75000, 100000, 200000, 500000, 1000000, 3000000, 5000000, 10000000 };
+            string[] labels = { "1K", "3K", "5K", "10K", "20K", "35K", "50K", "75K", "100K", "200K", "500K", "1M", "3M", "5M", "10M" };
+            int idx = 0;
+            for (int i = 0; i < thresholds.Length; i++)
+            {
+                if (threshold >= thresholds[i]) idx = i;
+            }
+            return labels[idx];
+        }
+
+        private static BitmapImage? TryLoadBadgeAsset(int threshold)
+        {
+            try
+            {
+                var image = new BitmapImage(new Uri($"pack://application:,,,/Assets/Badges/{threshold}.png", UriKind.Absolute));
+                image.Freeze();
+                return image;
+            }
+            catch
+            {
+                return null;
             }
         }
 
@@ -767,12 +1001,12 @@ namespace KrakenUnlocker.ViewModels.Pages
 
         #region Settings
 
-        public static XAUSettings Settings = new();
+        public static KrakenSettings Settings = new();
 
         private void LoadSettings()
         {
             var settingsJson = File.ReadAllText(SettingsFilePath);
-            var settings = JsonConvert.DeserializeObject<XAUSettings>(settingsJson);
+            var settings = JsonConvert.DeserializeObject<KrakenSettings>(settingsJson);
             if (settings == null)
             {
                 _snackbarService.Show(

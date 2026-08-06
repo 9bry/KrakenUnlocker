@@ -11,6 +11,7 @@ using Wpf.Ui.Contracts;
 using Wpf.Ui.Controls;
 using System.Threading;
 using KrakenUnlocker.AutoUnlock;
+using KrakenUnlocker.Services;
 using KrakenUnlocker.Services.AutoUnlock;
 // System.Windows.Forms é importado globalmente; fixa "Application" no WPF para evitar ambiguidade.
 using Application = System.Windows.Application;
@@ -479,7 +480,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
             if (IsEventBased)
             {
-                string DataPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) + "\\XAU\\Events\\Data.json";
+                string DataPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) + "\\KrakenXboxUnlocker\\Events\\Data.json";
                 var data = JObject.Parse(File.ReadAllText(DataPath));
                 JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
                 List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
@@ -514,6 +515,10 @@ namespace KrakenUnlocker.ViewModels.Pages
                         _snackbarService.Show("Some achievements are not supported",
                             $"{noDataCount} achievement(s) are not supported and may not unlock. They're marked \"Not Supported\".",
                             ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
+
+                    // Pré-aquece o token de eventos em background (login WAM ~10-15s):
+                    // o primeiro unlock da sessão já chega com o token cacheado.
+                    _ = HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly);
                 }
                 else
                 {
@@ -536,7 +541,7 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
             else if (IsEventBased && EventsData.FullySupported == false)
             {
-                _snackbarService.Show("Warning: Partially Unsupported Game", $"This tool does not fully support this title. Not all achievements are unlockable. Event achievements are not supported.", ControlAppearance.Caution,
+                _snackbarService.Show("Partially Unsupported Game", $"This tool does not fully support this title. Not all achievements are unlockable. Event achievements are not supported.", ControlAppearance.Caution,
                                        new SymbolIcon(SymbolRegular.Warning24), _snackbarWarningDuration);
             }
 
@@ -554,11 +559,21 @@ namespace KrakenUnlocker.ViewModels.Pages
             // Hard block — 2+ versions behind, all features locked
             if (KrakenUnlocker.Services.UpdateBlocker.IsHardBlocked)
             {
-                _snackbarService.Show("Update Required",
-                    "You must update KrakenXboxUnlocker to use any features.",
-                    ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ArrowDownload24), _snackbarWarningDuration);
+                KrakenUnlocker.Services.UpdateBlocker.ForceUpdateWindow();
                 return;
             }
+
+            // Gate de integridade: barato quando já verificamos online nesta sessão
+            // (a checagem de startup marca o timestamp); build adulterado nunca executa
+            // a ação paga — nem manual nem automático.
+            if (!await IntegrityService.EnsureVerifiedAsync())
+            {
+                _snackbarService.Show("Error: Unverified build",
+                    "This build could not be verified. Download the official version from github.com/9bry/KrakenUnlocker",
+                    ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                return;
+            }
+
             if (!IsEventBased)
             {
                 try
@@ -637,16 +652,34 @@ namespace KrakenUnlocker.ViewModels.Pages
                 var achId = DGAchievements[AchievementIndex].ID.ToString();
                 try
                 {
+                    // Spinner imediato: o botão reage na hora; o probe de token roda por baixo.
+                    DGAchievements[AchievementIndex].IsUnlocking = true;
+                    CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
+
+                    // Token fresco na hora do unlock: o WAM silencioso é instável e o mint
+                    // GDK não credita; re-sonda o WAM agora. Se achar, troca o token global.
+                    var freshToken = await HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly);
+                    if (freshToken != null) EventsToken = freshToken;
+                    if (EventsToken == null)
+                    {
+                        DGAchievements[AchievementIndex].IsUnlocking = false;
+                        CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
+                        _snackbarService.Show("Error: No events token", "Could not obtain an events token. Sign in to the Xbox app and try again.", ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                        return;
+                    }
+
                     // Conquistas de contador (target > 1): sonda, mede e completa até o alvo. As demais usam o multiplicador "Loop ×".
                     if (LooksLikeCounter(achId))
                     {
                         var cu = new CounterUnlocker(_xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
                         var cr = await cu.RunAsync(achId, (JObject)EventsData, CancellationToken.None);
+                        DGAchievements[AchievementIndex].IsUnlocking = false;
                         if (cr == CounterResult.Failed)
                         {
                             _snackbarService.Show("Error: Achievement Not Unlocked",
                                 $"{DGAchievements[AchievementIndex].Name} was not unlocked", ControlAppearance.Danger,
                                 new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+                            CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
                             return;
                         }
                         if (cr != CounterResult.NotCounter)
@@ -658,6 +691,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                                 DGAchievements[AchievementIndex].DateUnlocked = DateTime.Now;
                                 _snackbarService.Show("Achievement Unlocked", $"{DGAchievements[AchievementIndex].Name} has been unlocked",
                                     ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
+                                DGAchievements[AchievementIndex].IsJustUnlocked = true;
                             }
                             else
                             {
@@ -666,24 +700,38 @@ namespace KrakenUnlocker.ViewModels.Pages
                                     ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
                             }
                             CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
+                            if (cr == CounterResult.Achieved)
+                            {
+                                await Task.Delay(1500);
+                                DGAchievements[AchievementIndex].IsJustUnlocked = false;
+                                CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
+                            }
                             return;
                         }
                         // NotCounter -> cai no event unlock normal abaixo.
                     }
 
                     int multiplier = int.TryParse(AutoLoopCount?.Trim(), out var m) && m > 0 ? m : 1;
-                    var eventUnlocker = new EventUnlocker(_xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
-                    await eventUnlocker.UnlockAsync(achId, (JObject)EventsData, multiplier);
+                    await SendEventUnlockWithRetryAsync(achId, multiplier, CancellationToken.None);
 
                     _snackbarService.Show("Achievement Unlocked", $"{DGAchievements[AchievementIndex].Name} has been unlocked",
                         ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
+                    DGAchievements[AchievementIndex].IsUnlocking = false;
+                    DGAchievements[AchievementIndex].IsJustUnlocked = true;
                     DGAchievements[AchievementIndex].IsUnlockable = false;
                     DGAchievements[AchievementIndex].ProgressState = StringConstants.Achieved;
                     DGAchievements[AchievementIndex].DateUnlocked = DateTime.Now;
                     CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
+
+                    await Task.Delay(1500);
+
+                    DGAchievements[AchievementIndex].IsJustUnlocked = false;
+                    CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
                 }
                 catch
                 {
+                    DGAchievements[AchievementIndex].IsUnlocking = false;
+                    CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
                     _snackbarService.Show("Error: Achievement Not Unlocked",
                         $"{DGAchievements[AchievementIndex].Name} was not unlocked", ControlAppearance.Danger,
                         new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
@@ -748,7 +796,7 @@ namespace KrakenUnlocker.ViewModels.Pages
             {
                 if (IsEventBased)
                 {
-                    string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Events", "Data.json");
+                    string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Data.json");
                     var data = JObject.Parse(File.ReadAllText(DataPath));
                     JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
                     List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
@@ -1585,6 +1633,12 @@ namespace KrakenUnlocker.ViewModels.Pages
                               .Select(a => a.ID.ToString()));
             alreadyUnlocked.UnionWith(_autoSkip);
 
+            // Pré-aquece o token de eventos em background (login WAM ~10-15s): os
+            // itens reusam o cache de 3 min, então o 1º não paga o login. O CTS do
+            // run cancela o pré-aquece no Stop.
+            if (IsEventBased)
+                _ = HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly, _autoCts.Token);
+
             // Stream RTA best-effort para acelerar a verificação (fail-open: null = só polling).
             var scid = AchievementResponse?.achievements?.FirstOrDefault()?.serviceConfigId ?? "";
             try
@@ -1745,13 +1799,53 @@ namespace KrakenUnlocker.ViewModels.Pages
             return req != null;
         }
 
-        // Envia o unlock de um item da ordem. Retorna true se o ENVIO deu certo para o
-        // motor manter o ritmo; a aplicação real é confirmada em background por
-        // VerifyAndMarkAsync (200 não é prova — OneCollector retorna 200 mesmo em falha silenciosa).
-        private async Task<bool> UnlockItemAsync(UnlockOrderItem item)
+        // Envia o unlock de evento e recupera sozinho de token expirado (401/403):
+        // renova forçado via WAM e tenta uma única vez com o token novo. O token
+        // normal é cacheado (3 min), então o login silencioso de ~10-15s não roda
+        // a cada unlock.
+        private async Task SendEventUnlockWithRetryAsync(string achievementId, int multiplier, CancellationToken token)
+        {
+            var unlocker = new EventUnlocker(_xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
+            try
+            {
+                await unlocker.UnlockAsync(achievementId, (JObject)EventsData, multiplier, token);
+            }
+            catch (Exception ex) when (ex.Message.StartsWith("Event token expired"))
+            {
+                var fresh = await HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly, token, force: true);
+                if (fresh != null) EventsToken = fresh;
+                var retry = new EventUnlocker(_xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
+                await retry.UnlockAsync(achievementId, (JObject)EventsData, multiplier, token);
+            }
+        }
+
+        // Envia o unlock de um item da ordem. Retorna o resultado com a razão de falha
+        // (se houver) pro motor exibir um erro específico — token expirado, HTTP 429,
+        // conquista sem dados de evento, etc. O token cancela a chamada no Stop.
+        private async Task<UnlockItemResult> UnlockItemAsync(UnlockOrderItem item, CancellationToken token)
         {
             bool eventBased = IsEventBased;
-            var token = _autoCts?.Token ?? CancellationToken.None;
+
+            // Gate de integridade por item: barato (timestamp em memória) quando já
+            // verificamos online nesta sessão. Build adulterado não roda a ação paga.
+            bool integrityVerified;
+            try { integrityVerified = await IntegrityService.EnsureVerifiedAsync(); }
+            catch (Exception ex) { return new UnlockItemResult(false, $"Integrity check error: {ex.Message}"); }
+            if (!integrityVerified)
+                return new UnlockItemResult(false, "Integrity verification failed");
+
+            // Token fresco para eventos: re-sonda o WAM agora (o mint GDK não credita).
+            // O login silencioso é instável, então tenta de novo a cada item da ordem.
+            if (eventBased)
+            {
+                try
+                {
+                    var freshToken = await HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly, token);
+                    if (freshToken != null) EventsToken = freshToken;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { return new UnlockItemResult(false, $"Events token refresh error: {ex.Message}"); }
+            }
 
             // Caminho de contador: para conquistas de evento que parecem contador
             // (target > 1), sonda + mede + completa até o alvo. Faz a própria verificação,
@@ -1759,15 +1853,22 @@ namespace KrakenUnlocker.ViewModels.Pages
             if (eventBased && LooksLikeCounter(item.Id))
             {
                 CounterResult counter;
+                string? counterError = null;
                 try
                 {
                     var cu = new CounterUnlocker(_xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
                     counter = await cu.RunAsync(item.Id, (JObject)EventsData, token);
                 }
-                catch { counter = CounterResult.Failed; }
+                catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
+                {
+                    counter = CounterResult.Failed;
+                    counterError = "The Xbox service did not respond in time (timeout).";
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { counter = CounterResult.Failed; counterError = ex.Message; }
 
                 if (counter == CounterResult.Failed)
-                    return false;
+                    return new UnlockItemResult(false, counterError);
 
                 if (counter != CounterResult.NotCounter)
                 {
@@ -1778,7 +1879,11 @@ namespace KrakenUnlocker.ViewModels.Pages
                         if (counter == CounterResult.Achieved)
                         {
                             _confirmedCount++;
-                            if (a != null) { a.ProgressState = StringConstants.Achieved; a.DateUnlocked = DateTime.Now; a.VerifyState = "◆"; }
+                            if (a != null)
+                            {
+                                a.ProgressState = StringConstants.Achieved; a.DateUnlocked = DateTime.Now; a.VerifyState = "◆";
+                                _snackbarService.Show("Achievement Unlocked", $"{a.Name} has been unlocked", ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
+                            }
                         }
                         else
                         {
@@ -1788,7 +1893,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                         AutoStatusText = ComposeAutoStatus();
                         CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
                     });
-                    return true;
+                    return new UnlockItemResult(true);
                 }
                 // counter == NotCounter -> cai no event unlock normal.
             }
@@ -1798,9 +1903,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                 if (eventBased)
                 {
                     int multiplier = int.TryParse(AutoLoopCount?.Trim(), out var m) && m > 0 ? m : 1;
-                    var eventUnlocker = new EventUnlocker(
-                        _xboxRestAPI.Value, TitleIDOverride, HomeViewModel.XUIDOnly, EventsToken);
-                    await eventUnlocker.UnlockAsync(item.Id, (JObject)EventsData, multiplier);
+                    await SendEventUnlockWithRetryAsync(item.Id, multiplier, token);
                 }
                 else
                 {
@@ -1808,12 +1911,20 @@ namespace KrakenUnlocker.ViewModels.Pages
                     await _xboxRestAPI.Value.UnlockTitleBasedAchievementAsync(
                         AchievementResponse.achievements[0].serviceConfigId,
                         AchievementResponse.achievements[0].titleAssociations[0].id,
-                        HomeViewModel.XUIDOnly, item.Id);
+                        HomeViewModel.XUIDOnly, item.Id, token);
                 }
             }
-            catch
+            catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
             {
-                return false; // envio falhou -> motor para
+                return new UnlockItemResult(false, "The Xbox service did not respond in time (timeout).");
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return new UnlockItemResult(false, ex.Message);
             }
 
             // UI otimista: marca como Achieved já (igual ao unlock manual) com "◐".
@@ -1833,7 +1944,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
             // Verifica em background para o cronograma manter o ritmo natural.
             _verifyTasks.Add(VerifyAndMarkAsync(item, eventBased, token));
-            return true;
+            return new UnlockItemResult(true);
         }
 
         // Confirmação em background de um unlock via serviço de conquistas
@@ -1856,6 +1967,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                             targetAch.ProgressState = StringConstants.Achieved;
                             targetAch.DateUnlocked = DateTime.Now;
                             targetAch.VerifyState = "◆";
+                            _snackbarService.Show("Achievement Unlocked", $"{targetAch.Name} has been unlocked", ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
                         }
                         break;
                     case VerifyOutcome.Pending:

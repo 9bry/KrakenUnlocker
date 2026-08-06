@@ -32,7 +32,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
         }
 
         private static string EventsFolder =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Events");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events");
 
         private string ReadTemplate()
         {
@@ -42,7 +42,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
             return File.ReadAllText(path);
         }
 
-        public async Task UnlockAsync(string achievementId, JObject gameData, int loopMultiplier = 1)
+        public async Task UnlockAsync(string achievementId, JObject gameData, int loopMultiplier = 1, CancellationToken token = default)
         {
             var template = ReadTemplate();
             loopMultiplier = Math.Max(1, loopMultiplier);
@@ -55,13 +55,13 @@ namespace KrakenUnlocker.Services.AutoUnlock
 
             if (CategoryDetector.HasRequests(node))
             {
-                await SendWithRequestsAsync(template, node, loopMultiplier);
+                await SendWithRequestsAsync(template, node, loopMultiplier, token);
             }
             else
             {
                 var count = GetLoop(node) * loopMultiplier;
                 var templateBody = BuildTemplateBody(template, CollectReplacements(node));
-                await SendManyAsync(templateBody, count);
+                await SendManyAsync(templateBody, count, token);
             }
         }
 
@@ -77,7 +77,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
             return node;
         }
 
-        public async Task SendEventsAsync(string achievementId, JObject gameData, int count)
+        public async Task SendEventsAsync(string achievementId, JObject gameData, int count, CancellationToken token = default)
         {
             var template = ReadTemplate();
             var node = ResolveNode(gameData, achievementId, template);
@@ -88,16 +88,16 @@ namespace KrakenUnlocker.Services.AutoUnlock
             if (CategoryDetector.HasRequests(node))
             {
                 for (int i = 0; i < count; i++)
-                    await SendWithRequestsAsync(template, node, 1);
+                    await SendWithRequestsAsync(template, node, 1, token);
             }
             else
             {
                 var body = BuildTemplateBody(template, CollectReplacements(node));
-                await SendManyAsync(body, count);
+                await SendManyAsync(body, count, token);
             }
         }
 
-        private async Task SendWithRequestsAsync(string template, JObject achievementData, int loopMultiplier)
+        private async Task SendWithRequestsAsync(string template, JObject achievementData, int loopMultiplier, CancellationToken token)
         {
             var generalReplacements = new List<JObject>();
             var requests = new List<(int order, JObject node)>();
@@ -124,7 +124,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
 
                 var count = GetLoop(reqObj) * loopMultiplier;
                 var templateBody = BuildTemplateBody(template, all);
-                await SendManyAsync(templateBody, count);
+                await SendManyAsync(templateBody, count, token);
             }
         }
 
@@ -169,12 +169,12 @@ namespace KrakenUnlocker.Services.AutoUnlock
             return JObject.Parse(body).ToString(Formatting.None);
         }
 
-        private async Task SendManyAsync(string templateBody, int count)
+        private async Task SendManyAsync(string templateBody, int count, CancellationToken token)
         {
             count = Math.Clamp(count, 1, MaxEvents);
             var baseSeq = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-            await SendBatchAsync(new List<string> { FinalizeEvent(templateBody, baseSeq) });
+            await SendBatchAsync(new List<string> { FinalizeEvent(templateBody, baseSeq) }, token);
             if (count == 1)
                 return;
 
@@ -184,21 +184,21 @@ namespace KrakenUnlocker.Services.AutoUnlock
                 batch.Add(FinalizeEvent(templateBody, baseSeq + i));
                 if (batch.Count >= BatchSize)
                 {
-                    await SendBatchAsync(batch);
+                    await SendBatchAsync(batch, token);
                     batch.Clear();
                 }
             }
             if (batch.Count > 0)
-                await SendBatchAsync(batch);
+                await SendBatchAsync(batch, token);
         }
 
-        private async Task SendBatchAsync(List<string> events)
+        private async Task SendBatchAsync(List<string> events, CancellationToken token)
         {
             var ndjson = string.Join("\n", events);
 
             for (int attempt = 0; attempt < MaxRetries; attempt++)
             {
-                int status = await _api.SendEventBatchAsync(_eventsToken, ndjson);
+                int status = await _api.SendEventBatchAsync(_eventsToken, ndjson, token);
 
                 if (status >= 200 && status < 300)
                     return;
@@ -210,7 +210,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
                 bool transient = status == 0 || status == 429 || status >= 500;
                 if (transient && attempt < MaxRetries - 1)
                 {
-                    await Task.Delay(1000 * (int)Math.Pow(2, attempt));
+                    await Task.Delay(1000 * (int)Math.Pow(2, attempt), token);
                     continue;
                 }
 

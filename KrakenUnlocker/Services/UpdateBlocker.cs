@@ -1,3 +1,6 @@
+using System.Windows;
+using KrakenUnlocker.Views.Windows;
+
 namespace KrakenUnlocker.Services
 {
     /// <summary>
@@ -9,24 +12,42 @@ namespace KrakenUnlocker.Services
     public static class UpdateBlocker
     {
         public static bool IsUpdatePending { get; set; } = false;
-        public static bool IsHardBlocked   { get; set; } = false;
+        public static bool IsHardBlocked { get; set; } = false;
+
+        private static GitHubRelease? _cachedRelease;
+
+        public static void SetHardBlocked(GitHubRelease? release)
+        {
+            IsHardBlocked = true;
+            _cachedRelease = release;
+        }
+
+        /// <summary>
+        /// Forces the locked update window in front of the user.
+        /// Call this whenever a blocked action is attempted.
+        /// </summary>
+        public static void ForceUpdateWindow()
+        {
+            if (!IsHardBlocked) return;
+
+            var win = new UpdateWindow(_cachedRelease, hardBlock: true);
+            win.ShowDialog();
+        }
 
         /// <summary>
         /// Returns true if the action should be blocked.
-        /// premiumOnly = true  → only block if premium required (soft OR hard)
-        /// premiumOnly = false → block if hard blocked (free feature gate)
         /// </summary>
         public static bool IsBlocked(bool premiumRequired)
         {
-            if (IsHardBlocked) return true;              // always block when hard blocked
-            if (premiumRequired && IsUpdatePending) return true; // block premium on soft
+            if (IsHardBlocked) return true;
+            if (premiumRequired && IsUpdatePending) return true;
             return false;
         }
 
         public static string GetBlockMessage(bool premiumRequired)
         {
             if (IsHardBlocked)
-                return "KrakenXboxUnlocker is out of date. You must update to use this feature.";
+                return "Your version is OUTDATED. Download the latest from github.com/9bry/KrakenUnlocker";
             if (premiumRequired && IsUpdatePending)
                 return "Please update Kraken to use premium features.";
             return "";

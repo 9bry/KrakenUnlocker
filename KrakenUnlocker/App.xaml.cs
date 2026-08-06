@@ -10,6 +10,7 @@ using KrakenUnlocker.ViewModels.Pages;
 using KrakenUnlocker.ViewModels.Windows;
 using KrakenUnlocker.Views.Pages;
 using KrakenUnlocker.Views.Windows;
+using System.IO;
 using System.Windows;
 
 namespace KrakenUnlocker;
@@ -90,16 +91,17 @@ public partial class App
         try
         {
             var result = await IntegrityService.CheckAsync();
-            if (result == IntegrityService.IntegrityResult.Tampered)
+            if (result != IntegrityService.IntegrityResult.Ok)
             {
+                // Fail closed: Tampered (modified) OR Unverifiable (no baseline could be
+                // established) both refuse to run.
                 System.Windows.MessageBox.Show(
-                    "This copy of KrakenXboxUnlocker has been modified and cannot be trusted.\n\nPlease download the official version from github.com/9bry/KrakenUnlocker",
+                    "This copy of KrakenXboxUnlocker could not be verified as authentic.\n\nEnsure you are online for the first launch, then download the official version from github.com/9bry/KrakenUnlocker if this persists.",
                     "Integrity Check Failed",
                     System.Windows.MessageBoxButton.OK,
                     System.Windows.MessageBoxImage.Error);
                 System.Windows.Application.Current.Shutdown();
             }
-            // Unverifiable = offline or hash file missing — allow but don't block
         }
         catch { }
     }
@@ -113,8 +115,7 @@ public partial class App
             if (result.Severity == UpdateService.UpdateSeverity.None)
                 return;
 
-            UpdateBlocker.IsHardBlocked = true;
-            UpdateBlocker.IsUpdatePending = true;
+            UpdateBlocker.SetHardBlocked(result.LatestRelease);
 
             var updateWindow = new UpdateWindow(result.LatestRelease!, hardBlock: true);
             updateWindow.ShowDialog();
@@ -138,7 +139,7 @@ public partial class App
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            ReportException((Exception)e.ExceptionObject);
+            ReportException(e.ExceptionObject as Exception ?? new Exception("Unknown unhandled exception"));
         };
 
         DispatcherUnhandledException += (_, e) =>
@@ -153,9 +154,47 @@ public partial class App
             e.SetObserved();
         };
     }
+
+    private static string CrashLogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        "KrakenXboxUnlocker", "crash.log");
+
+    private static void AppendCrashLog(Exception exception)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(CrashLogPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            var entry =
+                "================================================\n" +
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  version {System.Reflection.Assembly.GetExecutingAssembly().GetName().Version}\n" +
+                "------------------------------------------------\n" +
+                exception + "\n";
+            File.AppendAllText(CrashLogPath, entry);
+        }
+        catch
+        {
+            // Nunca lançar de dentro de um handler de exceção.
+        }
+    }
+
     private static void ReportException(Exception exception)
     {
-        var mainWindowViewModel = GetService<MainWindowViewModel>();
-        mainWindowViewModel?.ShowErrorDialog(exception);
+        // Sempre persiste o erro, mesmo se o processo estiver morrendo.
+        AppendCrashLog(exception);
+
+        // Só abre diálogo quando ainda estamos vivos na thread de UI. Em exceções de
+        // background (AppDomain path) o processo vai encerrar de qualquer forma — um
+        // diálogo só pisca e some; o crash.log é o registro útil.
+        try
+        {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.HasShutdownStarted && dispatcher.CheckAccess())
+                GetService<MainWindowViewModel>()?.ShowErrorDialog(exception);
+        }
+        catch
+        {
+        }
     }
 }

@@ -53,7 +53,7 @@ namespace KrakenUnlocker.Services.HttpServer
 
             if (IsAdministrator())
             {
-                // Admin required for other PCs on the network to access API (ex: XAU Mobile)
+                // Admin required for other PCs on the network to access API (ex: KrakenXboxUnlocker Mobile)
                 _listener.Prefixes.Add($"http://*:{_port}/");
             }
         }

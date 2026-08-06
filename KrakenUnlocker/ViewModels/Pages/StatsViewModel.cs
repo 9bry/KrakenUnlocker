@@ -138,8 +138,7 @@ namespace KrakenUnlocker.ViewModels.Pages
                 return;
             if (KrakenUnlocker.Services.UpdateBlocker.IsHardBlocked)
             {
-                _snackbarService.Show("Update Required", "You must update KrakenXboxUnlocker to use any features.",
-                    ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ArrowDownload24), _snackbarDuration);
+                KrakenUnlocker.Services.UpdateBlocker.ForceUpdateWindow();
                 return;
             }
             if (!HomeViewModel.InitComplete)

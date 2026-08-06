@@ -39,7 +39,7 @@ public class OAuthLoginWindow : Window
     {
         try
         {
-            var udf = Path.Combine(Path.GetTempPath(), "XAU_WebView2");
+            var udf = Path.Combine(Path.GetTempPath(), "KrakenXboxUnlocker_WebView2");
             var env = await CoreWebView2Environment.CreateAsync(null, udf);
             await _web.EnsureCoreWebView2Async(env);
             _web.CoreWebView2.NavigationStarting += OnNavStarting;

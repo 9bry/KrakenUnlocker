@@ -42,14 +42,14 @@ namespace KrakenUnlocker.ViewModels.Pages
             int failedAchievements = 0;
             int successfulAchievements = 0;
             List<string> errors = new List<string>();
-            string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Events", "Data.json");
+            string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Data.json");
             var data = JObject.Parse(File.ReadAllText(DataPath));
             JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
             string Achievement = "";
             DateTime timestamp = DateTime.UtcNow;
             foreach (var game in SupportedGamesJ)
             {
-                var requestbody = File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Events", $"{game}.json"));
+                var requestbody = File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", $"{game}.json"));
 
                 var EventsData = (dynamic)(JObject)data[game.ToString()];
                 foreach (var i in EventsData.Achievements)
@@ -121,7 +121,7 @@ namespace KrakenUnlocker.ViewModels.Pages
             }
 
             // Write errors to a file
-            File.WriteAllLines(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "Events", "Errors.log"), errors);
+            File.WriteAllLines(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Errors.log"), errors);
 
             // Show message box with the summary
             _contentDialogService.ShowSimpleDialogAsync(

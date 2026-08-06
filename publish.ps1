@@ -43,12 +43,12 @@ if (-not $SkipObfuscate) {
     Write-Host "  Obfuscated DLL applied" -ForegroundColor Green
 }
 
-# Step 4: Generate SHA256 hash
-$exePath = "$outputDir\KrakenXboxUnlocker.exe"
-if (Test-Path $exePath) {
+# Step 4: Generate SHA256 hash of the DLL (IntegrityService compares this at runtime)
+$dllPath = "$outputDir\KrakenXboxUnlocker.dll"
+if (Test-Path $dllPath) {
     Write-Host "`n[3/5] Generating SHA256 hash..." -ForegroundColor Yellow
-    $hash = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
-    $hashFile = "$outputDir\KrakenXboxUnlocker.exe.sha256"
+    $hash = (Get-FileHash $dllPath -Algorithm SHA256).Hash.ToLower()
+    $hashFile = "$releaseDir\KrakenXboxUnlocker.dll.sha256"
     Set-Content -Path $hashFile -Value $hash -NoNewline
     Write-Host "  Hash: $hash" -ForegroundColor Green
 }
@@ -58,9 +58,6 @@ Write-Host "`n[4/5] Copying to release directory..." -ForegroundColor Yellow
 if (!(Test-Path $releaseDir)) { New-Item -ItemType Directory -Path $releaseDir -Force }
 Copy-Item "$outputDir\KrakenXboxUnlocker.exe" "$releaseDir\" -Force
 Copy-Item "$outputDir\KrakenXboxUnlocker.dll" "$releaseDir\" -Force
-if (Test-Path "$outputDir\KrakenXboxUnlocker.exe.sha256") {
-    Copy-Item "$outputDir\KrakenXboxUnlocker.exe.sha256" "$releaseDir\" -Force
-}
 
 # Step 6: Zip for distribution
 Write-Host "`n[5/5] Creating distribution zip..." -ForegroundColor Yellow

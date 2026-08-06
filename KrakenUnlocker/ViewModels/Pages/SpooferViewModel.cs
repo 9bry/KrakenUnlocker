@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Wpf.Ui.Common;
 using Wpf.Ui.Contracts;
@@ -45,10 +47,41 @@ namespace KrakenUnlocker.ViewModels.Pages
         [ObservableProperty] private string _newSpoofingID = "";
         [ObservableProperty] private string _spoofingText = "Spoofing Not Started";
         [ObservableProperty] private string _spoofingButtonText = "Start Spoofing";
+        [ObservableProperty] private string _spoofDuration = "Off";
+        public IReadOnlyList<string> SpoofDurationOptions { get; } = new List<string>
+        {
+            "Off",
+            "30 min",
+            "1 hour",
+            "1h 30m",
+            "2 hours",
+            "3 hours",
+            "6 hours",
+            "12 hours",
+            "24 hours"
+        };
+        private TimeSpan? _activeSpoofDuration;
         private volatile bool SpoofingUpdate = false;
         private volatile bool CurrentlySpoofing = false;
         private GameTitle GameInfoResponse;
         private GameStatsResponse GameStatsResponse;
+
+        private TimeSpan? ParseSpoofDuration()
+        {
+            return SpoofDuration switch
+            {
+                "Off" => null,
+                "30 min" => TimeSpan.FromMinutes(30),
+                "1 hour" => TimeSpan.FromHours(1),
+                "1h 30m" => TimeSpan.FromMinutes(90),
+                "2 hours" => TimeSpan.FromHours(2),
+                "3 hours" => TimeSpan.FromHours(3),
+                "6 hours" => TimeSpan.FromHours(6),
+                "12 hours" => TimeSpan.FromHours(12),
+                "24 hours" => TimeSpan.FromHours(24),
+                _ => null
+            };
+        }
 
         [RelayCommand]
         public async Task SpooferButtonClicked()
@@ -137,10 +170,13 @@ namespace KrakenUnlocker.ViewModels.Pages
                 return;
             }
 
+            var duration = ParseSpoofDuration();
+
             SpoofingUpdate = true;
             CurrentlySpoofing = true;
             SpoofingButtonText = "Stop Spoofing";
             SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name}";
+            _activeSpoofDuration = duration;
             _ = Task.Run(() => Spoofing());
 
         }
@@ -178,7 +214,33 @@ namespace KrakenUnlocker.ViewModels.Pages
                     HomeViewModel.SpoofedTitleID = "0";
                     break;
                 }
-                    SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name} For: {stopwatch.Elapsed.ToString(@"hh\:mm\:ss")}";
+                var elapsed = stopwatch.Elapsed;
+                if (_activeSpoofDuration.HasValue)
+                {
+                    var remaining = _activeSpoofDuration.Value - elapsed;
+                    if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
+                    SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name} - Stops in: {remaining.ToString(@"hh\:mm\:ss")}";
+                }
+                else
+                {
+                    SpoofingText = $"Spoofing {GameInfoResponse.Titles[0].Name} for: {elapsed.ToString(@"hh\:mm\:ss")}";
+                }
+                if (_activeSpoofDuration.HasValue && elapsed >= _activeSpoofDuration.Value)
+                {
+                    CurrentlySpoofing = false;
+                    SpoofingUpdate = true;
+                    HomeViewModel.SpoofingStatus = 0;
+                    HomeViewModel.SpoofedTitleID = "0";
+                    await _xboxRestAPI.Value.StopHeartbeatAsync(HomeViewModel.XUIDOnly);
+                    SpoofingText = "Timed Spoof Finished";
+                    SpoofingButtonText = "Start Spoofing";
+                    System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                        _snackbarService.Show("Timed Spoof Ended",
+                            "Spoof duration reached. Presence restored.",
+                            ControlAppearance.Success,
+                            new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration));
+                    break;
+                }
                 if ((DateTime.UtcNow - lastHeartbeat).TotalSeconds >= 300)
                 {
                     var hb = await _xboxRestAPI.Value.SendHeartbeatAsync(HomeViewModel.XUIDOnly, CurrentSpoofingID);

@@ -1,3 +1,4 @@
+using System.Windows;
 using Wpf.Ui.Common;
 using Wpf.Ui.Contracts;
 using Wpf.Ui.Controls;
@@ -14,6 +15,12 @@ namespace KrakenUnlocker.Views.Pages
             ViewModel = viewModel;
             DataContext = this;
             InitializeComponent();
+        }
+
+        private void BadgeImage_OnImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            var img = sender as System.Windows.Controls.Image;
+            HomeViewModel.EventsLog($"badge image failed: source={(img?.Source?.ToString() ?? "null")} err={e.ErrorException?.Message}");
         }
     }
 }

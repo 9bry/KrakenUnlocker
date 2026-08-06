@@ -25,7 +25,7 @@ namespace KrakenUnlocker.ViewModels.Pages
         [ObservableProperty]
         private string _appVersion = String.Empty;
 
-        static string ProgramFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU");
+        static string ProgramFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker");
         string SettingsFilePath = Path.Combine(ProgramFolderPath, "settings.json");
         [ObservableProperty] private string _settingsVersion;
         [ObservableProperty] private string _toolVersion;
@@ -48,7 +48,7 @@ namespace KrakenUnlocker.ViewModels.Pages
         [RelayCommand]
         public void SaveSettings()
         {
-            var settings = new XAUSettings
+            var settings = new KrakenSettings
             {
                 SettingsVersion = SettingsVersion,
                 ToolVersion = ToolVersion,

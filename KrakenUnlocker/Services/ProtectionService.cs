@@ -134,9 +134,9 @@ public static class ProtectionService
         try
         {
             var result = await IntegrityService.CheckAsync();
-            if (result == IntegrityService.IntegrityResult.Tampered)
+            if (result != IntegrityService.IntegrityResult.Ok)
             {
-                Log("WATCHDOG: Integrity tampered");
+                Log($"WATCHDOG: Integrity not verified ({result})");
                 Shutdown();
             }
         }

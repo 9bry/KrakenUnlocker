@@ -147,7 +147,8 @@
                         <StackPanel>
                             <TextBlock Text="STATUS" FontSize="9" Foreground="#555" Margin="0,0,0,4"/>
                             <TextBlock Text="{Binding ViewModel.SpoofingText}" FontSize="12"
-                                       Foreground="#FF3333" FontWeight="SemiBold"/>
+                                       Foreground="#FF3333" FontWeight="SemiBold"
+                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
@@ -162,6 +163,13 @@
                 <ui:TextBox PlaceholderText="Enter Title ID..."
                             Text="{Binding ViewModel.NewSpoofingID, Mode=TwoWay}"
                             Padding="12,10" Margin="0,0,0,12"/>
+                <TextBlock Text="AUTO-STOP" FontSize="9" FontWeight="Bold"
+                           Foreground="#555" Margin="0,0,0,4"/>
+                <ComboBox ItemsSource="{Binding ViewModel.SpoofDurationOptions}"
+                          SelectedItem="{Binding ViewModel.SpoofDuration, Mode=TwoWay}"
+                          Padding="12,10" Margin="0,0,0,4"/>
+                <TextBlock Text="Stops spoofing automatically after the selected time."
+                           FontSize="9" Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
                 <Button Style="{StaticResource MiscRedBtn}"
                         Content="{Binding ViewModel.SpoofingButtonText, IsAsync=true}"
                         IsEnabled="{Binding ViewModel.IsInitialized}"

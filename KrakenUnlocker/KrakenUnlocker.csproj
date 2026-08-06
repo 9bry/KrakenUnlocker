@@ -22,7 +22,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>1.2</Version>
+    <Version>1.9</Version>
     <Copyright>Bry</Copyright>
     <Platforms>AnyCPU;x64</Platforms>
     <SignAssembly>true</SignAssembly>
@@ -62,6 +62,7 @@
     <Resource Include="Assets\G.png" />
     <Resource Include="Assets\retro360.ico" />
     <Resource Include="Assets\xbox.ico" />
+    <Resource Include="Assets\Badges\*.png" />
     <Resource Include="Fonts\lastninja.ttf" />
   </ItemGroup>
 

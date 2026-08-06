@@ -20,12 +20,15 @@ namespace KrakenUnlocker.Services
         public static void SetHost(System.Windows.Controls.Panel host) => _host = host;
 
         public static void Show(string title, string message, ToastType type = ToastType.Info, int durationMs = 3500)
+            => Show(title, message, type, durationMs, null, null);
+
+        public static void Show(string title, string message, ToastType type, int durationMs, string? actionText, Action? onClick)
         {
             if (_host == null) return;
-            _host.Dispatcher.Invoke(() => ShowInternal(title, message, type, durationMs));
+            _host.Dispatcher.Invoke(() => ShowInternal(title, message, type, durationMs, actionText, onClick));
         }
 
-        private static void ShowInternal(string title, string message, ToastType type, int durationMs)
+        private static void ShowInternal(string title, string message, ToastType type, int durationMs, string? actionText, Action? onClick)
         {
             if (_host == null) return;
 
@@ -105,6 +108,26 @@ namespace KrakenUnlocker.Services
             Grid.SetColumn(textPanel, 2);
             grid.Children.Add(textPanel);
 
+            // Optional action button
+            System.Windows.Controls.Button? actionButton = null;
+            if (!string.IsNullOrEmpty(actionText))
+            {
+                actionButton = new System.Windows.Controls.Button
+                {
+                    Content = actionText,
+                    FontSize = 11,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = WpfBrushes.White,
+                    Background = new SolidColorBrush((WpfColor)WpfColorConverter.ConvertFromString(accent)),
+                    BorderThickness = new Thickness(0),
+                    Padding = new Thickness(12, 5, 12, 5),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Margin = new Thickness(0, 8, 0, 0),
+                    HorizontalAlignment = WpfHA.Right
+                };
+                textPanel.Children.Add(actionButton);
+            }
+
             // Bottom progress bar
             var progressGrid = new Grid();
             var progressBg = new Border { Background = new SolidColorBrush(WpfColor.FromRgb(0x1A, 0x1A, 0x1A)), Height = 2, CornerRadius = new CornerRadius(0, 0, 8, 8) };
@@ -171,6 +194,18 @@ namespace KrakenUnlocker.Services
                 timer.Stop();
                 _host?.Children.Remove(toast);
             };
+
+            // Action button click
+            if (actionButton != null)
+            {
+                System.Windows.Controls.Button actionBtn = actionButton;
+                actionBtn.Click += (s, e) =>
+                {
+                    timer.Stop();
+                    onClick?.Invoke();
+                    if (_host != null && _host.Children.Contains(toast)) _host.Children.Remove(toast);
+                };
+            }
         }
     }
 }

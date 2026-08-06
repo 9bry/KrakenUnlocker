@@ -56,7 +56,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
         private string GetDatabasePath()
         {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "TitleSearch", "xbox_games.db");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "TitleSearch", "xbox_games.db");
         }
 
         [RelayCommand]
@@ -73,15 +73,31 @@ namespace KrakenUnlocker.ViewModels.Pages
 
                 string dbPath = GetDatabasePath();
 
-                if (!File.Exists(dbPath))
+                var results = new List<GameItem>();
+
+                if (File.Exists(dbPath))
                 {
-                    _snackbarService.Show("Error", "Game database not found. Please wait for it to download.",
-                        ControlAppearance.Danger,
-                        new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
-                    return;
+                    results = await Task.Run(() => SearchGamesInDatabase(dbPath, TSearchText));
                 }
 
-                var results = await Task.Run(() => SearchGamesInDatabase(dbPath, TSearchText));
+                // Fall back to the live Microsoft Store catalog when the local database
+                // has no match — brand-new titles aren't in xbox_games.db yet.
+                if (!results.Any())
+                {
+                    try
+                    {
+                        var liveResults = await Task.Run(() => new StoreCatalogApi().SearchByTitleAsync(TSearchText));
+                        foreach (var live in liveResults)
+                        {
+                            if (results.All(r => !string.Equals(r.TitleId, live.TitleId, StringComparison.OrdinalIgnoreCase)))
+                                results.Add(live);
+                        }
+                    }
+                    catch
+                    {
+                        // Live lookup is best-effort; keep whatever we already have.
+                    }
+                }
 
                 if (!results.Any())
                 {

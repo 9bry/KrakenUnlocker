@@ -18,7 +18,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
         private static readonly Random _random = new Random();
 
         private static string BaseFolder =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "XAU", "UnlockOrders");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "UnlockOrders");
 
         private static string StateFolder => Path.Combine(BaseFolder, "State");
         private static string SkipFolder => Path.Combine(BaseFolder, "Skip");

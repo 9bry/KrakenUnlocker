@@ -5,6 +5,8 @@ using KrakenUnlocker.AutoUnlock;
 
 namespace KrakenUnlocker.Services.AutoUnlock
 {
+    public record UnlockItemResult(bool Success, string? Error = null);
+
     public class AutoUnlocker
     {
         private readonly string _titleId;
@@ -16,7 +18,7 @@ namespace KrakenUnlocker.Services.AutoUnlock
 
         public async Task RunAsync(
             UnlockOrder order,
-            Func<UnlockOrderItem, Task<bool>> unlockItem,
+            Func<UnlockOrderItem, CancellationToken, Task<UnlockItemResult>> unlockItem,
             HashSet<string> alreadyUnlocked,
             Action<AutoProgress> report,
             Func<bool> isPaused,
@@ -126,19 +128,25 @@ namespace KrakenUnlocker.Services.AutoUnlock
                 }
 
                 Report(report, order, i + 1, total, item.Name, -1, "Unlocking", false);
-                bool success;
+                UnlockItemResult result;
                 try
                 {
-                    success = await unlockItem(item);
+                    result = await unlockItem(item, token);
                 }
-                catch
+                catch (OperationCanceledException)
                 {
-                    success = false;
+                    Report(report, order, i, total, item.Name, -1, "Stopped", false);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    result = new UnlockItemResult(false, ex.Message);
                 }
 
-                if (!success)
+                if (!result.Success)
                 {
-                    Report(report, order, i + 1, total, item.Name, -1, $"Failed on: {item.Name}", true);
+                    var reason = string.IsNullOrWhiteSpace(result.Error) ? "" : $" — {result.Error}";
+                    Report(report, order, i + 1, total, item.Name, -1, $"Failed on: {item.Name}{reason}", true);
                     return;
                 }
 

@@ -260,8 +260,10 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Margin="0,0,10,10" CornerRadius="8"
-                                            BorderBrush="#3A1010" BorderThickness="1" Background="#121212">
-                                        <Image Source="{Binding ImageUrl}" Width="96" Height="96" Stretch="Uniform"/>
+                                            BorderBrush="#3A1010" BorderThickness="1" Background="#121212"
+                                            ToolTip="{Binding ToolTip}">
+                                        <Image Source="{Binding ImageSource}" Width="96" Height="96" Stretch="Uniform"
+                                               ImageFailed="BadgeImage_OnImageFailed"/>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
