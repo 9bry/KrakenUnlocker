@@ -104,7 +104,28 @@
                         <!-- Logo -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="16,-2,0,0" VerticalAlignment="Center">
                             <Image Source="/Assets/kraken.png" Height="18" Width="18" Margin="0,0,8,0"
-                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   RenderTransformOrigin="0.5,0.5">
+                                <Image.RenderTransform>
+                                    <ScaleTransform x:Name="LogoPulseScale" ScaleX="1" ScaleY="1"/>
+                                </Image.RenderTransform>
+                                <Image.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="LogoPulseScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 From="1" To="1.25" Duration="0:0:0.9"
+                                                                 AutoReverse="True" RepeatBehavior="Forever"/>
+                                                <DoubleAnimation Storyboard.TargetName="LogoPulseScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 From="1" To="1.25" Duration="0:0:0.9"
+                                                                 AutoReverse="True" RepeatBehavior="Forever"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Image.Triggers>
+                            </Image>
                             <TextBlock Text="KRAKEN XBOX UNLOCKER" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"
                                        Margin="0,-2,0,0"
                                        FontFamily="{StaticResource LastNinjaFont}">
