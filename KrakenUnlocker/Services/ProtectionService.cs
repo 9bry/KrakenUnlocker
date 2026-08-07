@@ -103,8 +103,8 @@ public static class ProtectionService
                         }
                     }
 
-                    // Re-check for RE tools
-                    if (!AntiREToolsCheck()) { Log("WATCHDOG: RE tool detected"); Shutdown(); return; }
+                    // Re-check for RE tools (warn first, exit only if the tool persists)
+                    if (!AntiREToolsCheck()) { WarnAndStopOnPersistentTool(); return; }
 
                     // Session token validation
                     if (!SecurityService.ValidateSession()) { Log("WATCHDOG: Session invalid"); Shutdown(); return; }
@@ -124,6 +124,40 @@ public static class ProtectionService
     {
         try { System.Windows.Application.Current?.Dispatcher?.Invoke(() => System.Windows.Application.Current.Shutdown()); }
         catch { try { System.Windows.Application.Current.Shutdown(); } catch { Environment.Exit(1); } }
+    }
+
+    /// <summary>
+    /// RE-tool/capture-tool hit: warn the user and give them a grace period to close it.
+    /// Shuts down only if the flagged tool is still detected after the grace period.
+    /// </summary>
+    private static void WarnAndStopOnPersistentTool()
+    {
+        Log("WATCHDOG: RE/capture tool detected — warning issued");
+        try
+        {
+            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                System.Windows.MessageBox.Show(
+                    "A protected analysis/capture tool is running (e.g. Fiddler, Wireshark, ProcessHacker).\n\n" +
+                    "Close it within 90 seconds or the app will exit.",
+                    "KrakenXboxUnlocker",
+                    System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Warning));
+        }
+        catch { }
+
+        var deadline = DateTime.UtcNow.AddSeconds(90);
+        while (DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(2000);
+            if (AntiREToolsCheck())
+            {
+                Log("WATCHDOG: tool cleared — resuming");
+                return;
+            }
+        }
+
+        Log("WATCHDOG: tool still present after grace — shutting down");
+        Shutdown();
     }
 
     /// <summary>
