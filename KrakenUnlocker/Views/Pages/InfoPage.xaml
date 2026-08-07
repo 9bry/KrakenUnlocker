@@ -85,7 +85,7 @@
 
                         <!-- App icon - no border, red glow, big -->
                         <Grid Grid.Column="0" Width="80" Height="80" Margin="0,0,24,0">
-                            <Image Source="/Assets/retro360.ico" Stretch="Uniform"
+                            <Image Source="/Assets/kraken.png" Stretch="Uniform"
                                    RenderOptions.BitmapScalingMode="HighQuality">
                                 <Image.Effect>
                                     <DropShadowEffect Color="#FF0033" BlurRadius="22" ShadowDepth="0" Opacity="1"/>
@@ -110,7 +110,7 @@
                                 Background="#1A0505" BorderBrush="#CC0000" BorderThickness="1"
                                 CornerRadius="8" Padding="16,8">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="v1.10" FontSize="22" FontWeight="Black"
+                                <TextBlock Text="{Binding ToolVersion}" FontSize="22" FontWeight="Black"
                                            Foreground="#FF0033" HorizontalAlignment="Center"/>
                                 <TextBlock Text="STABLE" FontSize="9" FontWeight="Bold"
                                            Foreground="#666" HorizontalAlignment="Center"/>

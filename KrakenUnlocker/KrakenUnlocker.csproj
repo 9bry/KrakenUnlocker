@@ -22,7 +22,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>1.9</Version>
+    <Version>1.11</Version>
     <Copyright>Bry</Copyright>
     <Platforms>AnyCPU;x64</Platforms>
     <SignAssembly>true</SignAssembly>
@@ -52,6 +52,7 @@
   <ItemGroup>
     <None Remove="Assets\brand.png" />
     <None Remove="Assets\G.png" />
+    <None Remove="Assets\kraken.png" />
     <None Remove="Assets\retro360.ico" />
     <None Remove="Assets\xbox.ico" />
     <None Remove="Fonts\lastninja.ttf" />
@@ -60,6 +61,7 @@
   <ItemGroup>
     <Resource Include="Assets\brand.png" />
     <Resource Include="Assets\G.png" />
+    <Resource Include="Assets\kraken.png" />
     <Resource Include="Assets\retro360.ico" />
     <Resource Include="Assets\xbox.ico" />
     <Resource Include="Assets\Badges\*.png" />

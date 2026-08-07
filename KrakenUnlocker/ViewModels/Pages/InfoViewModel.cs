@@ -2,6 +2,7 @@ using Wpf.Ui.Common;
 using Wpf.Ui.Contracts;
 using Wpf.Ui.Controls;
 using KrakenUnlocker.Models;
+using KrakenUnlocker.Services;
 
 namespace KrakenUnlocker.ViewModels.Pages
 {
@@ -21,9 +22,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
         private void InitializeViewModel()
         {
-            var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            var versionStr = version != null ? $"{version.Major}.{version.Minor}" : "1.0";
-            ToolVersion = $"v{versionStr}";
+            ToolVersion = $"v{UpdateService.CurrentVersion.TrimStart('v').Trim()}";
             _isInitialized = true;
         }
 
