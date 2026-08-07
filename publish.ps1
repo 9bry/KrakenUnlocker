@@ -28,6 +28,36 @@ if (-not $SkipBuild) {
         -o $outputDir
     if ($LASTEXITCODE -ne 0) { throw "Build failed" }
     Write-Host "  Published to $outputDir" -ForegroundColor Green
+
+    # Patch the exe icon (dotnet publish doesn't always embed ApplicationIcon for self-contained builds)
+    $iconPatcherCs = "$env:TEMP\SetIcon_$(Get-Random).cs"
+    $iconPatcherExe = "$env:TEMP\SetIcon_$(Get-Random).exe"
+    @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+class P {
+    [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+    static extern IntPtr BeginUpdateResource(string f, bool d);
+    [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+    static extern bool UpdateResource(IntPtr h, string t, string n, ushort l, byte[] d, uint c);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool EndUpdateResource(IntPtr h, bool d);
+    static void Main(string[] a) {
+        var d = File.ReadAllBytes(a[1]);
+        var h = BeginUpdateResource(a[0], false);
+        if (h == IntPtr.Zero) { Console.WriteLine("BeginUpdateResource failed"); return; }
+        var ok = UpdateResource(h, "Icon", "MAINICON", 0, d, (uint)d.Length);
+        EndUpdateResource(h, !ok);
+        Console.WriteLine(ok ? "Icon patched" : "UpdateResource failed");
+    }
+}
+'@ | Set-Content $iconPatcherCs -Encoding UTF8
+    & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:$iconPatcherExe $iconPatcherCs 2>&1 | Out-Null
+    if (Test-Path $iconPatcherExe) {
+        & $iconPatcherExe "$outputDir\KrakenXboxUnlocker.exe" "$projectDir\KrakenUnlocker\Kraken.ico" 2>&1
+        Remove-Item $iconPatcherCs, $iconPatcherExe -ErrorAction SilentlyContinue
+    }
 }
 
 # Step 3: Obfuscate
