@@ -359,7 +359,7 @@ public static class ProtectionService
         var ticks1 = GetTickCount();
         for (int i = 0; i < 10000; i++) { _ = Environment.TickCount; }
         var ticks2 = GetTickCount();
-        if (ticks2 - ticks1 > 200) return false;
+        if (ticks2 - ticks1 > 500) return false;
 
         return true;
     }
