@@ -35,7 +35,6 @@ struct OpenableLinks
 {
     public const string Discord = @"https://discord.gg/JjsbtMJKnu";
     public const string GitHubUserUrl = @"https://github.com/9bry";
-    public const string Instagram = @"https://instagram.com/nipp";
     public const string Telegram = @"https://t.me/br_yy";
     public const string EventsDocumentationUrl = @"https://github.com/9bry/KrakenUnlocker/blob/Main/Doc/Events.md";
 }

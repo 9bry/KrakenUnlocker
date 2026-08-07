@@ -44,12 +44,6 @@ namespace KrakenUnlocker.ViewModels.Pages
             OpenUrl(OpenableLinks.GitHubUserUrl);
         }
 
-        [RelayCommand]
-        public void OpenInstagramUrl()
-        {
-            OpenUrl(OpenableLinks.Instagram);
-        }
-
         private static void OpenUrl(string url)
         {
             var sInfo = new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true };
