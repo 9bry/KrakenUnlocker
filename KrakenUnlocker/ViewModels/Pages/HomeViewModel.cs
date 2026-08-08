@@ -28,7 +28,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.11";
+        public static string ToolVersion = "1.12";
         public static string EventsVersion = "1.0";
 
         private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -290,19 +290,19 @@ namespace KrakenUnlocker.ViewModels.Pages
         {
             CheckForToolUpdates();
             await LoadWamAccounts();
+            if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "KrakenXboxUnlocker")))
+            {
+                Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"));
+            }
+
+            if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "KrakenXboxUnlocker\\Events")))
+            {
+                Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker\\Events"));
+            }
             if (!File.Exists(SettingsFilePath))
             {
-                if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                        "KrakenXboxUnlocker")))
-                {
-                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker"));
-                }
-
-                if (!Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                        "KrakenXboxUnlocker\\Events")))
-                {
-                    Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker\\Events"));
-                }
                 var defaultSettings = new KrakenSettings
                 {
                     SettingsVersion = "2",

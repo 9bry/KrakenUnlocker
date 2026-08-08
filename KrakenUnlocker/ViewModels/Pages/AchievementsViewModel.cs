@@ -481,6 +481,11 @@ namespace KrakenUnlocker.ViewModels.Pages
             if (IsEventBased)
             {
                 string DataPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) + "\\KrakenXboxUnlocker\\Events\\Data.json";
+                if (!File.Exists(DataPath))
+                {
+                    _snackbarService.Show("Events Data Not Downloaded", "Events data is missing. Connect to the internet and restart the app, or visit the discord for assistance.", ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarWarningDuration);
+                    return;
+                }
                 var data = JObject.Parse(File.ReadAllText(DataPath));
                 JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
                 List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
@@ -797,6 +802,8 @@ namespace KrakenUnlocker.ViewModels.Pages
                 if (IsEventBased)
                 {
                     string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Data.json");
+                    if (!File.Exists(DataPath))
+                        return;
                     var data = JObject.Parse(File.ReadAllText(DataPath));
                     JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
                     List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
