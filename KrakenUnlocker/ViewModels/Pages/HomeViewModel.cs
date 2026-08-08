@@ -28,7 +28,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.12";
+        public static string ToolVersion = "1.13";
         public static string EventsVersion = "1.0";
 
         private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };

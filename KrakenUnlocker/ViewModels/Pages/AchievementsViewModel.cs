@@ -481,53 +481,60 @@ namespace KrakenUnlocker.ViewModels.Pages
             if (IsEventBased)
             {
                 string DataPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) + "\\KrakenXboxUnlocker\\Events\\Data.json";
-                if (!File.Exists(DataPath))
+                if (File.Exists(DataPath))
                 {
-                    _snackbarService.Show("Events Data Not Downloaded", "Events data is missing. Connect to the internet and restart the app, or visit the discord for assistance.", ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarWarningDuration);
-                    return;
-                }
-                var data = JObject.Parse(File.ReadAllText(DataPath));
-                JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
-                List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
-                if (SupportedGames.Contains(int.Parse(TitleIDOverride)))
-                {
-                    Unlockable = true;
-                    EventsData = (dynamic)(JObject)data[TitleIDOverride];
-                    var gameNode = (JObject)data[TitleIDOverride];
-                    var achNode = gameNode?["Achievements"] as JObject;
-                    int noDataCount = 0;
-                    foreach (var achievement in DGAchievements)
+                    var data = JObject.Parse(File.ReadAllText(DataPath));
+                    JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
+                    List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
+                    if (SupportedGames.Contains(int.Parse(TitleIDOverride)))
                     {
-                        var achId = achievement.ID.ToString();
-                        bool hasData = achNode != null && achNode[achId] != null;
-
-                        if (hasData && achievement.ProgressState != StringConstants.Achieved)
-                            achievement.IsUnlockable = true;
-
-                        // Coluna Category: vazio se já obtida, "No Data" sem entrada no template, senão Easy/Hard.
-                        if (achievement.ProgressState == StringConstants.Achieved)
-                            achievement.Category = "";
-                        else if (!hasData)
+                        Unlockable = true;
+                        EventsData = (dynamic)(JObject)data[TitleIDOverride];
+                        var gameNode = (JObject)data[TitleIDOverride];
+                        var achNode = gameNode?["Achievements"] as JObject;
+                        int noDataCount = 0;
+                        foreach (var achievement in DGAchievements)
                         {
-                            achievement.Category = "Not Supported";
-                            noDataCount++;
+                            var achId = achievement.ID.ToString();
+                            bool hasData = achNode != null && achNode[achId] != null;
+
+                            if (hasData && achievement.ProgressState != StringConstants.Achieved)
+                                achievement.IsUnlockable = true;
+
+                            // Coluna Category: vazio se já obtida, "No Data" sem entrada no template, senão Easy/Hard.
+                            if (achievement.ProgressState == StringConstants.Achieved)
+                                achievement.Category = "";
+                            else if (!hasData)
+                            {
+                                achievement.Category = "Not Supported";
+                                noDataCount++;
+                            }
+                            else
+                                achievement.Category = CategoryDetector.Label(CategoryDetector.Detect(achNode[achId]));
                         }
-                        else
-                            achievement.Category = CategoryDetector.Label(CategoryDetector.Detect(achNode[achId]));
+
+                        if (noDataCount > 0)
+                            _snackbarService.Show("Some achievements are not supported",
+                                $"{noDataCount} achievement(s) are not supported and may not unlock. They're marked \"Not Supported\".",
+                                ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
+
+                        // Pré-aquece o token de eventos em background (login WAM ~10-15s):
+                        // o primeiro unlock da sessão já chega com o token cacheado.
+                        _ = HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly);
                     }
-
-                    if (noDataCount > 0)
-                        _snackbarService.Show("Some achievements are not supported",
-                            $"{noDataCount} achievement(s) are not supported and may not unlock. They're marked \"Not Supported\".",
-                            ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
-
-                    // Pré-aquece o token de eventos em background (login WAM ~10-15s):
-                    // o primeiro unlock da sessão já chega com o token cacheado.
-                    _ = HomeViewModel.GetFreshEventsTokenAsync(HomeViewModel.XUIDOnly);
+                    else
+                    {
+                        // Event-based game but NOT in supported list — mark all as Not Supported
+                        foreach (var achievement in DGAchievements)
+                        {
+                            if (achievement.ProgressState != StringConstants.Achieved)
+                                achievement.Category = "Not Supported";
+                        }
+                    }
                 }
                 else
                 {
-                    // Event-based game but NOT in supported list — mark all as Not Supported
+                    // Events data not downloaded yet — mark all as Not Supported
                     foreach (var achievement in DGAchievements)
                     {
                         if (achievement.ProgressState != StringConstants.Achieved)
@@ -802,15 +809,16 @@ namespace KrakenUnlocker.ViewModels.Pages
                 if (IsEventBased)
                 {
                     string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Data.json");
-                    if (!File.Exists(DataPath))
-                        return;
-                    var data = JObject.Parse(File.ReadAllText(DataPath));
-                    JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
-                    List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
-                    if (SupportedGames.Contains(int.Parse(TitleIDOverride)))
+                    if (File.Exists(DataPath))
                     {
-                        Unlockable = true;
-                        EventsData = (dynamic)data[TitleIDOverride];
+                        var data = JObject.Parse(File.ReadAllText(DataPath));
+                        JArray SupportedGamesJ = (JArray)data["SupportedTitleIDs"];
+                        List<int> SupportedGames = SupportedGamesJ.ToObject<List<int>>();
+                        if (SupportedGames.Contains(int.Parse(TitleIDOverride)))
+                        {
+                            Unlockable = true;
+                            EventsData = (dynamic)data[TitleIDOverride];
+                        }
                     }
                 }
 
