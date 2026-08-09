@@ -97,6 +97,6 @@ public struct AppLaunchUris
 
 public struct EventsUrls
 {
-    public const string Zip = @"https://github.com/9bry/KrakenUnlocker/raw/Events-Data/Events.zip";
+    public const string Zip = @"https://github.com/9bry/KrakenUnlocker/raw/Events-Data/Events.enc";
     public const string MetaUrl = @"https://raw.githubusercontent.com/9bry/KrakenUnlocker/Events-Data/meta.json";
 }

@@ -28,7 +28,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.14.1";
+        public static string ToolVersion = "1.14.3";
         public static string EventsVersion = "1.0";
 
         private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -254,14 +254,21 @@ namespace KrakenUnlocker.ViewModels.Pages
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "KrakenXboxUnlocker");
             string eventsPath = Path.Combine(krakenPath, "Events");
-            string zipPath = Path.Combine(krakenPath, "Events.zip");
+            string encPath = Path.Combine(krakenPath, "Events.enc");
 
             Directory.CreateDirectory(eventsPath);
 
             using (var client = new FileDownloader())
             {
-                await client.DownloadFileAsync(EventsUrls.Zip, zipPath);
+                await client.DownloadFileAsync(EventsUrls.Zip, encPath);
             }
+
+            var encrypted = File.ReadAllBytes(encPath);
+            var decrypted = EventDataCryptor.Decrypt(encrypted);
+            File.Delete(encPath);
+
+            string zipPath = Path.Combine(krakenPath, "Events.zip");
+            File.WriteAllBytes(zipPath, decrypted);
             ZipFile.ExtractToDirectory(zipPath, krakenPath);
             File.Delete(zipPath);
 
