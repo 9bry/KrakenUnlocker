@@ -481,6 +481,9 @@ namespace KrakenUnlocker.ViewModels.Pages
             if (IsEventBased)
             {
                 string DataPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) + "\\KrakenXboxUnlocker\\Events\\Data.json";
+                if (!File.Exists(DataPath))
+                    await HomeViewModel.EnsureEventsDataAsync();
+
                 if (File.Exists(DataPath))
                 {
                     var data = JObject.Parse(File.ReadAllText(DataPath));
@@ -809,6 +812,9 @@ namespace KrakenUnlocker.ViewModels.Pages
                 if (IsEventBased)
                 {
                     string DataPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "KrakenXboxUnlocker", "Events", "Data.json");
+                    if (!File.Exists(DataPath))
+                        await HomeViewModel.EnsureEventsDataAsync();
+
                     if (File.Exists(DataPath))
                     {
                         var data = JObject.Parse(File.ReadAllText(DataPath));

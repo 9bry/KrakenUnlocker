@@ -28,7 +28,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.13";
+        public static string ToolVersion = "1.14";
         public static string EventsVersion = "1.0";
 
         private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -205,21 +205,63 @@ namespace KrakenUnlocker.ViewModels.Pages
                 File.Move(eventFile, destinationPath, true);
             }
 
-            string zipFilePath = Path.Combine(KrakenXboxUnlockerPath, "Events.zip");
-            string extractPath = KrakenXboxUnlockerPath;
+            try
+            {
+                await DownloadEventsAsync();
+                _snackbarService.Show("Events Update Complete", "Events have been updated to the latest version.", ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
+            }
+            catch
+            {
+                _snackbarService.Show("Events Update Failed", "Could not download events data. Please check your internet connection.", ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), _snackbarDuration);
+            }
+        }
+
+        /// <summary>
+        /// Downloads events data on-demand if Data.json is missing.
+        /// Returns true if Data.json exists after the call.
+        /// </summary>
+        public static async Task<bool> EnsureEventsDataAsync()
+        {
+            var dataPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "KrakenXboxUnlocker", "Events", "Data.json");
+
+            if (File.Exists(dataPath))
+                return true;
+
+            try
+            {
+                await DownloadEventsAsync();
+                return File.Exists(dataPath);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static async Task DownloadEventsAsync()
+        {
+            string krakenPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "KrakenXboxUnlocker");
+            string eventsPath = Path.Combine(krakenPath, "Events");
+            string zipPath = Path.Combine(krakenPath, "Events.zip");
+
+            Directory.CreateDirectory(eventsPath);
 
             using (var client = new FileDownloader())
             {
-                await client.DownloadFileAsync(EventsUrls.Zip, zipFilePath);
+                await client.DownloadFileAsync(EventsUrls.Zip, zipPath);
             }
-            ZipFile.ExtractToDirectory(zipFilePath, extractPath);
-            File.Delete(zipFilePath);
-            string MetaFilePath = Path.Combine(eventsFolderPath, "meta.json");
+            ZipFile.ExtractToDirectory(zipPath, krakenPath);
+            File.Delete(zipPath);
+
+            string metaPath = Path.Combine(eventsPath, "meta.json");
             using (var client = new FileDownloader())
             {
-                await client.DownloadFileAsync(EventsUrls.MetaUrl, MetaFilePath);
+                await client.DownloadFileAsync(EventsUrls.MetaUrl, metaPath);
             }
-            _snackbarService.Show("Events Update Complete", "Events have been updated to the latest version.", ControlAppearance.Success, new SymbolIcon(SymbolRegular.Checkmark24), _snackbarDuration);
         }
 
         private async void CheckForXboxGamesDatabaseUpdate()
