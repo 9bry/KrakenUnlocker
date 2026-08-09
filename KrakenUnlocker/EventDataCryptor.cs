@@ -5,20 +5,20 @@ namespace KrakenUnlocker;
 
 // ─── HOW TO UPDATE EVENT DATA ────────────────────────────────────────────────
 // 1. Edit files in %USERPROFILE%\Documents\KrakenXboxUnlocker\Events\
-//    - Data.json: add game entry to "SupportedTitleIDs" array + game node with achievements
-//    - {TitleID}.json: per-game event request templates
-//    - meta.json: bump "Timestamp" to a value newer than the current one
-// 2. Zip the updated Events folder contents into Events.zip
-//    - PowerShell: Compress-Archive -Path .\Events\*.json -DestinationPath Events.zip
+//    - Data.json: add game title ID to "SupportedTitleIDs" array + add game node
+//    - {TitleID}.json: per-game event request templates (copy an existing game's file as reference)
+//    - meta.json: set "Timestamp" to current Unix epoch (must be newer than the last one)
+// 2. Zip the updated Events folder:
+//    - PowerShell: Compress-Archive -Path .\*.json -DestinationPath Events.zip
 // 3. Encrypt the zip:
-//    - Run the encryptor tool: cd C:\tmp\encryptor && dotnet run
+//    - Copy Events.zip to C:\tmp\events.zip
+//    - Run: cd tools\encryptor && dotnet run
 //    - It reads C:\tmp\events.zip and writes C:\tmp\events.enc
-//    - If you don't have the encryptor, copy events.zip to C:\tmp\events.zip first
 // 4. Push to the Events-Data branch on 9bry/KrakenUnlocker:
-//    - git clone --branch Events-Data https://github.com/9bry/KrakenUnlocker.git
-//    - Replace Events.enc and meta.json
+//    - git clone --branch Events-Data https://github.com/9bry/KrakenUnlocker.git <dir>
+//    - Replace Events.enc and meta.json with the new ones
 //    - git add -A && git commit -m "update events" && git push
-// 5. The app auto-downloads and decrypts on next launch for affected users
+// 5. Users get the update automatically on next launch (app decrypts in background)
 // ──────────────────────────────────────────────────────────────────────────────
 
 internal static class EventDataCryptor
