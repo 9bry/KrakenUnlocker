@@ -527,22 +527,26 @@ namespace KrakenUnlocker.ViewModels.Pages
                     }
                     else
                     {
-                        // Event-based game but NOT in supported list — mark all as Not Supported
                         foreach (var achievement in DGAchievements)
                         {
                             if (achievement.ProgressState != StringConstants.Achieved)
                                 achievement.Category = "Not Supported";
                         }
+                        _snackbarService.Show("Game not in supported list",
+                            $"TitleID {TitleIDOverride} is not in the events supported games list. This title may be added in a future update.",
+                            ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
                     }
                 }
                 else
                 {
-                    // Events data not downloaded yet — mark all as Not Supported
                     foreach (var achievement in DGAchievements)
                     {
                         if (achievement.ProgressState != StringConstants.Achieved)
                             achievement.Category = "Not Supported";
                     }
+                    _snackbarService.Show("Events data unavailable",
+                        "Could not download events data. Check your internet connection and try again.",
+                        ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), _snackbarDuration);
                 }
                 CollectionViewSource.GetDefaultView(DGAchievements).Refresh();
             }
@@ -551,7 +555,8 @@ namespace KrakenUnlocker.ViewModels.Pages
 
             if (!Unlockable)
             {
-                _snackbarService.Show("Warning: Unsupported Game", $"This tool does not support this Event Based title. Event achievements are not supported.", ControlAppearance.Caution,
+                string extra = IsEventBased ? $" (TitleID: {TitleIDOverride} not in supported list)" : "";
+                _snackbarService.Show("Warning: Unsupported Game", $"This tool does not support this title.{extra}", ControlAppearance.Caution,
                     new SymbolIcon(SymbolRegular.Warning24), _snackbarWarningDuration);
             }
             else if (IsEventBased && EventsData.FullySupported == false)

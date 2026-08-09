@@ -28,7 +28,7 @@ namespace KrakenUnlocker.ViewModels.Pages
 
     public partial class HomeViewModel : ObservableObject// , INavigationAware
     {
-        public static string ToolVersion = "1.14";
+        public static string ToolVersion = "1.14.1";
         public static string EventsVersion = "1.0";
 
         private static readonly HttpClient _badgeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -227,7 +227,11 @@ namespace KrakenUnlocker.ViewModels.Pages
                 "KrakenXboxUnlocker", "Events", "Data.json");
 
             if (File.Exists(dataPath))
-                return true;
+            {
+                var fi = new FileInfo(dataPath);
+                if (fi.Length > 100)
+                    return true;
+            }
 
             try
             {
