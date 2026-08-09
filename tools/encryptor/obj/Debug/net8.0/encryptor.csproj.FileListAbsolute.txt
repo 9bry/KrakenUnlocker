@@ -1,0 +1,14 @@
+C:\tmp\encryptor\bin\Debug\net8.0\encryptor.exe
+C:\tmp\encryptor\bin\Debug\net8.0\encryptor.deps.json
+C:\tmp\encryptor\bin\Debug\net8.0\encryptor.runtimeconfig.json
+C:\tmp\encryptor\bin\Debug\net8.0\encryptor.dll
+C:\tmp\encryptor\bin\Debug\net8.0\encryptor.pdb
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.GeneratedMSBuildEditorConfig.editorconfig
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.AssemblyInfoInputs.cache
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.AssemblyInfo.cs
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.csproj.CoreCompileInputs.cache
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.dll
+C:\tmp\encryptor\obj\Debug\net8.0\refint\encryptor.dll
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.pdb
+C:\tmp\encryptor\obj\Debug\net8.0\encryptor.genruntimeconfig.cache
+C:\tmp\encryptor\obj\Debug\net8.0\ref\encryptor.dll
