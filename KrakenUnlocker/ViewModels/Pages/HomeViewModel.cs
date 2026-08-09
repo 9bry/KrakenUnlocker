@@ -228,9 +228,13 @@ namespace KrakenUnlocker.ViewModels.Pages
 
             if (File.Exists(dataPath))
             {
-                var fi = new FileInfo(dataPath);
-                if (fi.Length > 100)
-                    return true;
+                try
+                {
+                    var json = File.ReadAllText(dataPath);
+                    if (json.Length > 100 && json.Contains("SupportedTitleIDs"))
+                        return true;
+                }
+                catch { }
             }
 
             try
