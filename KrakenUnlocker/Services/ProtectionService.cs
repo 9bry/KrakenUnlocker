@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace KrakenUnlocker.Services;
 
@@ -122,15 +123,20 @@ public static class ProtectionService
 
     private static void Shutdown()
     {
+        try { LicenseService.Logout(); } catch { }
         try { System.Windows.Application.Current?.Dispatcher?.Invoke(() => System.Windows.Application.Current.Shutdown()); }
-        catch { try { System.Windows.Application.Current.Shutdown(); } catch { Environment.Exit(1); } }
+        catch
+        {
+            try { System.Windows.Application.Current.Shutdown(); }
+            catch { Environment.Exit(1); }
+        }
     }
 
     /// <summary>
     /// RE-tool/capture-tool hit: warn the user and give them a grace period to close it.
     /// Shuts down only if the flagged tool is still detected after the grace period.
     /// </summary>
-    private static void WarnAndStopOnPersistentTool()
+    private static async void WarnAndStopOnPersistentTool()
     {
         Log("WATCHDOG: RE/capture tool detected — warning issued");
         try
@@ -148,7 +154,7 @@ public static class ProtectionService
         var deadline = DateTime.UtcNow.AddSeconds(90);
         while (DateTime.UtcNow < deadline)
         {
-            Thread.Sleep(2000);
+            await Task.Delay(1000);
             if (AntiREToolsCheck())
             {
                 Log("WATCHDOG: tool cleared — resuming");
@@ -161,7 +167,9 @@ public static class ProtectionService
     }
 
     /// <summary>
-    /// Periodic integrity re-check (non-blocking).
+    /// Periodic integrity re-check (non-blocking). Retries once on transient failure
+    /// before shutting down, to avoid killing the app over a momentary network hiccup
+    /// or antivirus file lock.
     /// </summary>
     private static async Task RecheckIntegrityAsync()
     {
@@ -170,8 +178,15 @@ public static class ProtectionService
             var result = await IntegrityService.CheckAsync();
             if (result != IntegrityService.IntegrityResult.Ok)
             {
-                Log($"WATCHDOG: Integrity not verified ({result})");
-                Shutdown();
+                // Retry once after a short delay — transient failures (network hiccup,
+                // antivirus file lock) are common and shouldn't kill the app.
+                await Task.Delay(2000);
+                result = await IntegrityService.CheckAsync();
+                if (result != IntegrityService.IntegrityResult.Ok)
+                {
+                    Log($"WATCHDOG: Integrity not verified after retry ({result})");
+                    Shutdown();
+                }
             }
         }
         catch { }

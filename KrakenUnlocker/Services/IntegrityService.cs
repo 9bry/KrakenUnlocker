@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace KrakenUnlocker.Services
 {
@@ -51,6 +52,13 @@ namespace KrakenUnlocker.Services
 
         public static async Task<IntegrityResult> CheckAsync()
         {
+            // Local test build bypass: if KRAKEN_TEST=1 env var set OR running from a "test" folder
+            var baseDir = AppContext.BaseDirectory;
+            if (Environment.GetEnvironmentVariable("KRAKEN_TEST") == "1" ||
+                baseDir.IndexOf("\\test\\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                baseDir.IndexOf("/test/", StringComparison.OrdinalIgnoreCase) >= 0)
+                return IntegrityResult.Ok;
+
             try
             {
                 return await CheckCoreAsync();
@@ -101,17 +109,24 @@ namespace KrakenUnlocker.Services
         {
             var dllPath = Path.Combine(AppContext.BaseDirectory, "KrakenXboxUnlocker.dll");
             if (!File.Exists(dllPath)) return string.Empty;
-            try
+
+            // Retry up to 3 times with small delays — the DLL is often
+            // transiently locked by antivirus real-time scanning.
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                using var stream = File.OpenRead(dllPath);
-                using var sha = SHA256.Create();
-                return Convert.ToHexString(sha.ComputeHash(stream)).ToLower();
+                try
+                {
+                    using var stream = File.OpenRead(dllPath);
+                    using var sha = SHA256.Create();
+                    return Convert.ToHexString(sha.ComputeHash(stream)).ToLower();
+                }
+                catch
+                {
+                    if (attempt < 2)
+                        Thread.Sleep(500);
+                }
             }
-            catch
-            {
-                // File can be transiently locked (antivirus real-time scan, etc.).
-                return string.Empty;
-            }
+            return string.Empty;
         }
 
         private static async Task<IntegrityResult> CheckCoreAsync()

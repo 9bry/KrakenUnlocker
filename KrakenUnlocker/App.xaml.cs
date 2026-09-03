@@ -129,10 +129,9 @@ public partial class App
 
     private async void OnExit(object sender, ExitEventArgs e)
     {
-        // Kill session on close — user must re-login next time
-        LicenseService.Logout();
-        await Host.StopAsync();
-        Host.Dispose();
+        try { LicenseService.Logout(); } catch { }
+        try { await Host.StopAsync(); } catch { }
+        try { Host.Dispose(); } catch { }
     }
 
     private void SetupExceptionHandling()
