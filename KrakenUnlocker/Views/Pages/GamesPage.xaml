@@ -151,7 +151,8 @@
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  ScrollViewer.VerticalScrollBarVisibility="Visible"
                  ScrollViewer.CanContentScroll="True"
-                 VirtualizingPanel.CacheLength="200"
+                 ScrollViewer.IsDeferredScrollingEnabled="True"
+                 VirtualizingPanel.CacheLength="50"
                  VirtualizingPanel.CacheLengthUnit="Pixel"
                  PreviewMouseWheel="GamesList_PreviewMouseWheel">
             <ListBox.ItemsPanel>
@@ -178,10 +179,7 @@
                 <DataTemplate>
                     <!-- Game Card -->
                     <Border Margin="8,8" Width="190" Background="#0D0D0D" CornerRadius="8"
-                            BorderBrush="#1A1A1A" BorderThickness="1" CacheMode="BitmapCache">
-                        <Border.Effect>
-                            <DropShadowEffect Color="#000" BlurRadius="12" ShadowDepth="4" Opacity="0.6"/>
-                        </Border.Effect>
+                            BorderBrush="#1A1A1A" BorderThickness="1">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -211,24 +209,7 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Trigger.EnterActions>
-                                                    <BeginStoryboard>
-                                                        <Storyboard>
-                                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" 
-                                                                           Storyboard.TargetProperty="Opacity"
-                                                                           To="1" Duration="0:0:0.2"/>
-                                                        </Storyboard>
-                                                    </BeginStoryboard>
-                                                </Trigger.EnterActions>
-                                                <Trigger.ExitActions>
-                                                    <BeginStoryboard>
-                                                        <Storyboard>
-                                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" 
-                                                                           Storyboard.TargetProperty="Opacity"
-                                                                           To="0" Duration="0:0:0.2"/>
-                                                        </Storyboard>
-                                                    </BeginStoryboard>
-                                                </Trigger.ExitActions>
+                                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
