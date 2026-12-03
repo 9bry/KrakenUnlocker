@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpfui="clr-namespace:Wpf.Ui.Controls;assembly=Wpf.Ui"
         mc:Ignorable="d"
-        Title="KXU"
+        Title="KrakenXboxUnlocker"
         Height="380" Width="560"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
