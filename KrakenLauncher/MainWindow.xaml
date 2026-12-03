@@ -5,8 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpfui="clr-namespace:Wpf.Ui.Controls;assembly=Wpf.Ui"
         mc:Ignorable="d"
-        Title="Kraken Launcher"
-        Height="320" Width="520"
+        Title="KXU"
+        Height="380" Width="560"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -18,15 +18,43 @@
         <WindowChrome CaptionHeight="32" GlassFrameThickness="0"/>
     </WindowChrome.WindowChrome>
 
-    <Border CornerRadius="10" BorderThickness="1" x:Name="OuterBorder">
+    <Window.Resources>
+        <Style x:Key="KrakenTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontFamily" Value="Segoe UI Black"/>
+        </Style>
+        <Style x:Key="KrakenSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#FF8888"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style x:Key="KrakenStatus" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#CCCCCC"/>
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="14" BorderThickness="2" x:Name="OuterBorder">
         <Border.BorderBrush>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#FF0000" Offset="0"/>
-                <GradientStop Color="#CC0000" Offset="0.5"/>
-                <GradientStop Color="#FF0000" Offset="1"/>
+                <GradientStop Color="#CC0000" Offset="0"/>
+                <GradientStop Color="#FF0033" Offset="0.5"/>
+                <GradientStop Color="#CC0000" Offset="1"/>
             </LinearGradientBrush>
         </Border.BorderBrush>
-        <Border Background="#0A0505" CornerRadius="9">
+        <Border.Effect>
+            <BlurEffect Radius="30" KernelType="Gaussian"/>
+        </Border.Effect>
+        <Border Background="#0A0000" CornerRadius="12" BorderThickness="1">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#1A0000" Offset="0"/>
+                    <GradientStop Color="#2A0505" Offset="0.5"/>
+                    <GradientStop Color="#1A0000" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
             <Grid Margin="32">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -34,19 +62,16 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Header -->
-                <Grid Grid.Row="0" Margin="0,0,0,28">
-                    <wpfui:SymbolIcon Symbol="Rocket24" FontSize="30" Foreground="#FF0033"
+                <Grid Grid.Row="0" Margin="0,0,0,32">
+                    <wpfui:SymbolIcon Symbol="Rocket24" FontSize="40" Foreground="#FF0033"
                                       HorizontalAlignment="Left"/>
-                    <TextBlock VerticalAlignment="Center" Margin="46,0,0,0"
-                               Style="{StaticResource KrakenTitle}" Foreground="White"
-                               Text="KRAKEN XBOX UNLOCKER"/>
+                    <TextBlock VerticalAlignment="Center" Margin="56,2,0,0"
+                               Style="{StaticResource KrakenTitle}" Text="KRAKEN XBOX UNLOCKER"/>
                     <TextBlock VerticalAlignment="Center" HorizontalAlignment="Right"
                                Style="{StaticResource KrakenTitle}" Foreground="#FF0033"
-                               Text="v1.14.5"/>
+                               Text="v1.14.6"/>
                 </Grid>
 
-                <!-- Body -->
                 <Grid Grid.Row="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -54,23 +79,43 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <wpfui:SymbolIcon Symbol="Play24" FontSize="36" Foreground="#CC0000"
-                                      HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                    <wpfui:SymbolIcon Symbol="Play24" FontSize="48" Foreground="#FF0033"
+                                      HorizontalAlignment="Center" Margin="0,0,0,20"
+                                      RenderTransformOrigin="0.5,0.5">
+                        <wpfui:SymbolIcon.RenderTransform>
+                            <ScaleTransform x:Name="IconScale" ScaleX="1" ScaleY="1"/>
+                        </wpfui:SymbolIcon.RenderTransform>
+                        <wpfui:SymbolIcon.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetName="IconScale"
+                                                         Storyboard.TargetProperty="ScaleX"
+                                                         From="1" To="1.15" Duration="0:0:1.2"
+                                                         AutoReverse="True"/>
+                                        <DoubleAnimation Storyboard.TargetName="IconScale"
+                                                         Storyboard.TargetProperty="ScaleY"
+                                                         From="1" To="1.15" Duration="0:0:1.2"
+                                                         AutoReverse="True"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </wpfui:SymbolIcon.Triggers>
+                    </wpfui:SymbolIcon>
 
-                    <TextBlock Grid.Row="1" Text="Launching Kraken Xbox Unlocker..."
+                    <TextBlock Grid.Row="1" Text="Booting Kraken..."
                                Style="{StaticResource KrakenTitle}" Foreground="White"
                                HorizontalAlignment="Center" Margin="0,0,0,8"/>
 
                     <TextBlock x:Name="StatusText" Grid.Row="2" Text="Checking for updates..."
                                Style="{StaticResource KrakenStatus}" Foreground="#888888"
-                               HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="400"/>
+                               HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="440"/>
                 </Grid>
 
-                <!-- Footer -->
-                <Border Grid.Row="2" Margin="0,28,0,0" HorizontalAlignment="Center">
-                    <ProgressBar x:Name="ProgressBar" Width="320" Height="4"
+                <Border Grid.Row="2" Margin="0,32,0,0" HorizontalAlignment="Center">
+                    <ProgressBar x:Name="ProgressBar" Width="400" Height="5"
                                  Visibility="Collapsed" IsIndeterminate="True"
-                                 Foreground="#CC0000" Background="#1A1A1A"
+                                 Foreground="#FF0033" Background="#1A1A1A"
                                  BorderThickness="0"/>
                 </Border>
             </Grid>
